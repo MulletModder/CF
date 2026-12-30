@@ -31,7 +31,7 @@ jobs:
           git clone -q --depth 1 -b 1.2.3 https://github.com/carstene1ns/3ds-bannertool ~/bt
           cmake -S ~/bt -B ~/bt/build -DCMAKE_BUILD_TYPE=Release > /dev/null && cmake --build ~/bt/build -j4 > /dev/null
       - name: 3DS version
-        run: docker run --rm -v "$PWD:/g" devkitpro/devkitarm bash /g/ctr/build.sh
+        run: mkdir -p build && docker run --rm -v "$PWD:/g" devkitpro/devkitarm bash /g/ctr/build.sh
       - name: .cia
         run: B=$(find ~/bt/build -name bannertool -type f | head -1) M=~/ctr/makerom/bin/makerom VER=$((100 + GITHUB_RUN_NUMBER)) sh cia/make_cia.sh
       - name: Collect

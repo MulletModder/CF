@@ -24,7 +24,7 @@ One 3DS hosts and runs the match; the others send their buttons and get the resu
 
 ## Build it yourself
 
-    docker run --rm -v $PWD:/g devkitpro/devkitarm bash /g/ctr/build.sh
+    mkdir -p build; docker run --rm -v $PWD:/g devkitpro/devkitarm bash /g/ctr/build.sh
     B=bannertool M=makerom VER=33 sh cia/make_cia.sh
 
 The second line needs [makerom](https://github.com/3DSGuy/Project_CTR) and [bannertool](https://github.com/carstene1ns/3ds-bannertool). [build.yml](.github/workflows/build.yml) shows how to build both.
