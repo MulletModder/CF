@@ -1,0 +1,8 @@
+
+==== Counter Force test partner for v0.4, Wed Dec 30 10:05:44 2026
+[0:00] Internet relay 127.0.0.1: not connected yet
+[0:00] Internet relay no.such.name: address not found
+[0:00] Looking for the room
+[0:25] Relay 127.0.0.1: connect, error 111/28
+[0:25] Relay no.such.name: no address found
+[0:25] Ended: Couldn't reach the internet. Check the Wi-Fi.

@@ -61,7 +61,7 @@ static void st_rx(void){NetStats*t=&net_stats;t->packets++;if(stGap>0){float g=n
 static void st_ack(uint32_t seq){float d=now-stSent[seq%128];if(d<=0||d>8)return;NetStats*t=&net_stats;int k=d*1000/10;t->rtt[k>299?299:k]++;t->rtts++;}
 #endif
 // ---------------------------------------------------------------- the brokers
-typedef struct{char host[64];int port;uint32_t ip;int s,st,err,step;float t,ping,again;uint8_t rx[8192],tx[6000];int n,nt;}Broker;   // st: 0 no address yet, 1 connecting, 2 greeted, 3 ready, -1 waiting to retry
+typedef struct{char host[64];int port;uint32_t ip;int s,st,err,step,fl,zero;float t,ping,again;uint8_t rx[8192],tx[6000];int n,nt;}Broker;   // st: 0 no address yet, 1 connecting, 2 greeted, 3 ready, -1 waiting to retry
 #define NB 3
 static Broker br[NB];static int resolving;static uint32_t lanip;static int lanport;
 static void servers(void){static const char*B[NB]={"broker.emqx.io","test.mosquitto.org","broker.hivemq.com"};for(int i=0;i<NB;i++){memset(&br[i],0,sizeof br[i]);br[i].s=-1;strcpy(br[i].host,B[i]);br[i].port=1883;}
@@ -69,8 +69,8 @@ static void servers(void){static const char*B[NB]={"broker.emqx.io","test.mosqui
 static uint32_t lookup(const char*h){struct in_addr a;if(inet_aton(h,&a))return a.s_addr;struct addrinfo hi,*r=0;memset(&hi,0,sizeof hi);hi.ai_family=AF_INET;hi.ai_socktype=SOCK_STREAM;uint32_t ip=0;if(!getaddrinfo(h,0,&hi,&r)&&r){ip=((Addr*)r->ai_addr)->sin_addr.s_addr;freeaddrinfo(r);}if(!ip){struct hostent*e=gethostbyname(h);if(e&&e->h_addr_list&&e->h_addr_list[0])memcpy(&ip,e->h_addr_list[0],4);}return ip;}
 // the host listens on .../h, every guest on a topic with its own number
 static int topic(char*o,uint32_t who){uint8_t h[32];derive("topic",h);strcpy(o,"counterforce/4/");for(int i=0;i<10;i++)sprintf(o+15+i*2,"%02x",h[i]);if(who)sprintf(o+35,"/%08x",(unsigned)who);else strcpy(o+35,"/h");return strlen(o);}
-static void bdrop(Broker*b){if(!b->err){b->err=errno?errno:-1;}b->step=b->st;if(b->s>=0)close(b->s);b->s=-1;b->st=b->ip?-1:0;b->t=now;b->n=b->nt=0;}
-static void bflush(Broker*b){if(b->s<0||!b->nt)return;int k=send(b->s,b->tx,b->nt,0);if(k<0){if(errno!=EAGAIN&&errno!=EWOULDBLOCK)bdrop(b);return;}memmove(b->tx,b->tx+k,b->nt-k);b->nt-=k;}
+static void bdrop(Broker*b){if(!b->err)b->err=-1;b->step=b->st;if(b->s>=0)close(b->s);b->s=-1;b->st=b->ip?-1:0;b->t=now;b->n=b->nt=0;}
+static void bflush(Broker*b){if(b->s<0||!b->nt)return;int k=send(b->s,b->tx,b->nt,0);if(k<0){int e=errno;if(e!=EAGAIN&&e!=EWOULDBLOCK){b->err=e;bdrop(b);}return;}memmove(b->tx,b->tx+k,b->nt-k);b->nt-=k;}
 static void bsend(Broker*b,const uint8_t*p,int n){if(b->s<0||b->nt+n>(int)sizeof b->tx)return;memcpy(b->tx+b->nt,p,n);b->nt+=n;bflush(b);}
 // one packet to a player behind the broker. When the line is jammed the packet is dropped, like UDP would: newer ones follow
 static void relay(const Buf*p,const Addr*a){static uint8_t o[SEALMAX+100],in[SEALMAX];char t[48];int tl=topic(t,net_mode==NET_HOST?a->sin_addr.s_addr:0);if(p->n+4>SEALMAX)return;memcpy(in,&myid,4);memcpy(in+4,p->b,p->n);int n=p->n+4+16,rl=2+tl+n,k=0;o[k++]=0x30;if(rl>127){o[k++]=(rl&127)|128;o[k++]=rl>>7;}else o[k++]=rl;o[k++]=0;o[k++]=tl;memcpy(o+k,t,tl);k+=tl;seal(in,p->n+4,o+k);k+=n;
@@ -78,14 +78,14 @@ static void relay(const Buf*p,const Addr*a){static uint8_t o[SEALMAX+100],in[SEA
 static void arrive(const uint8_t*m,int n,int via);
 static void brun(Broker*b){
   if(!b->ip)return;if(b->st<=0){if(b->st<0&&now-b->t<4)return;b->s=socket(AF_INET,SOCK_STREAM,0);if(b->s<0){b->err=errno;b->step=0;b->st=-1;b->t=now;return;}nonblock(b->s);int one=1;setsockopt(b->s,IPPROTO_TCP,TCP_NODELAY,&one,sizeof one);Addr a=mkaddr(b->ip,htons(b->port));int r=connect(b->s,(struct sockaddr*)&a,sizeof a);if(r<0&&errno!=EINPROGRESS&&errno!=EWOULDBLOCK&&errno!=EALREADY){b->err=errno;bdrop(b);return;}b->st=1;b->err=0;b->t=b->again=now;b->n=0;return;}
-  if(b->st==1){struct pollfd p={b->s,POLLOUT,0};bool up=poll(&p,1,0)>0;if(!up&&now-b->again>1){b->again=now;Addr a=mkaddr(b->ip,htons(b->port));up=!connect(b->s,(struct sockaddr*)&a,sizeof a)||errno==EISCONN;p.revents=0;} // in case poll never tells
-    if(up){int e=0;socklen_t l=sizeof e;if(p.revents&(POLLERR|POLLHUP)){if(!getsockopt(b->s,SOL_SOCKET,SO_ERROR,&e,&l)&&e)b->err=e;bdrop(b);return;} // without those flags the greeting itself shows whether the line is up
-     
-      uint8_t o[48]={0x10,0,0,4,'M','Q','T','T',4,2,0,60,0,0};uint8_t r[8];plat_random(r,8);int k=14;o[k++]='f';o[k++]='z';for(int i=0;i<8;i++){static const char*X="0123456789abcdef";o[k++]=X[r[i]>>4];o[k++]=X[r[i]&15];}o[13]=k-14;o[1]=k-2;b->nt=0;errno=0;int w=send(b->s,o,k,0);if(w<0&&(errno==ENOTCONN||errno==EAGAIN||errno==EWOULDBLOCK||errno==EINPROGRESS)){if(now-b->t>8){b->err=errno;bdrop(b);}return;}if(w!=k){b->err=errno?errno:-1;bdrop(b);return;}b->st=2;b->t=now;}
-    else if(now-b->t>8){b->err=-2;bdrop(b);}return;}
+  if(b->st==1){ // the 3DS's poll() can report a hang-up while it is still connecting, so only the greeting itself decides
+    if(now-b->again<.1f)return;b->again=now;struct pollfd p={b->s,POLLOUT,0};poll(&p,1,0);b->fl=p.revents;{
+      uint8_t o[48]={0x10,0,0,4,'M','Q','T','T',4,2,0,60,0,0};uint8_t r[8];plat_random(r,8);int k=14;o[k++]='f';o[k++]='z';for(int i=0;i<8;i++){static const char*X="0123456789abcdef";o[k++]=X[r[i]>>4];o[k++]=X[r[i]&15];}o[13]=k-14;o[1]=k-2;b->nt=0;errno=0;int w=send(b->s,o,k,0),e=errno;if(w==k){b->st=2;b->t=now;b->zero=0;return;}
+      if(w<0&&(e==ENOTCONN||e==EAGAIN||e==EWOULDBLOCK||e==EINPROGRESS||e==EALREADY)&&now-b->t<8)return;
+      int q=0;socklen_t l=sizeof q;if(!getsockopt(b->s,SOL_SOCKET,SO_ERROR,&q,&l)&&q)e=q;b->err=e?e:-1;bdrop(b);}return;}
   if(b->st==2&&now-b->t>8){b->err=-2;bdrop(b);return;}
   if(b->st==3&&now-b->ping>25){static const uint8_t p[2]={0xC0,0};b->ping=now;bsend(b,p,2);if(b->s<0)return;}
-  bflush(b);if(b->s<0)return;int r=recv(b->s,b->rx+b->n,b->n>4096?sizeof b->rx-b->n:4000,0); /* small reads: the 3DS handles 8 KB and more in another way */ if(r==0||(r<0&&errno!=EAGAIN&&errno!=EWOULDBLOCK)){bdrop(b);return;}if(r>0)b->n+=r;
+  bflush(b);if(b->s<0)return;int r=recv(b->s,b->rx+b->n,b->n>4096?sizeof b->rx-b->n:4000,0); /* small reads: the 3DS handles 8 KB and more in another way */ int e=errno;if(r<0&&e!=EAGAIN&&e!=EWOULDBLOCK){b->err=e;bdrop(b);return;}if(r)b->zero=0;else if(++b->zero>30){b->err=-3;bdrop(b);return;} /* one empty answer may be a hiccup, thirty in a row mean closed */ if(r>0)b->n+=r;
   while(b->n>=2){int l=b->rx[1]&127,h=2;if(b->rx[1]&128){if(b->n<3)break;l|=(b->rx[2]&127)<<7;h=3;if(b->rx[2]&128){bdrop(b);return;}}if(h+l>(int)sizeof b->rx){bdrop(b);return;}if(b->n<h+l)break;uint8_t*p=b->rx+h;int ty=b->rx[0]>>4;
     if(ty==2){if(l<2||p[1]){bdrop(b);return;}char t[48];int tl=topic(t,net_mode==NET_HOST?0:myid);uint8_t o[64]={0x82,(uint8_t)(tl+5),0,1,0,(uint8_t)tl};memcpy(o+6,t,tl);o[6+tl]=0;bsend(b,o,7+tl);if(b->s<0)return;b->ping=now;}
     if(ty==9){b->st=3;b->err=0;}
@@ -94,7 +94,7 @@ static void brun(Broker*b){
 // one line for each relay, for the room screen: which step failed and with which error
 bool net_diag(int i,char*o,int n){if(i>=NB||!br[i].host[0]||net_state<=NS_START)return false;Broker*b=&br[i];static const char*S[4]={"start","connect","greeting","line"};
   if(!b->ip)snprintf(o,n,"%s: no address found",b->host);else if(b->st==3)snprintf(o,n,"%s: ready",b->host);else if(b->st>=1&&!b->err)snprintf(o,n,"%s: %s...",b->host,b->st==1?"connecting":"greeting");else if(!b->err)snprintf(o,n,"%s: waiting",b->host);
-  else if(b->err==-2)snprintf(o,n,"%s: %s, no answer",b->host,S[b->step&3]);else snprintf(o,n,"%s: %s, error %d",b->host,S[b->step&3],b->err);return true;}
+  else if(b->err==-2)snprintf(o,n,"%s: %s, no answer",b->host,S[b->step&3]);else snprintf(o,n,"%s: %s, %s %d/%d",b->host,S[b->step&3],b->err==-3?"closed":"error",b->err,b->fl);return true;}
 #ifdef NETSTATS
 int net_broker(int i,char*o,int n){snprintf(o,n,"%s",br[i].host);return br[i].host[0]?br[i].st==3?2:br[i].ip?1:0:-1;}
 #endif

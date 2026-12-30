@@ -13,3 +13,5 @@ This branch is only for testing online play. The normal game is on `main`.
 It also tries a third relay, looks up a name again if that failed, and doesn't depend on how the 3DS reports a finished connection.
 
 Build the partner on Linux: `x86_64-w64-mingw32-gcc -O2 -w -DNETSTATS -Ihost/win host/partner.c src/game.c src/net.c -static -lws2_32 -lwinmm -ladvapi32 -lm -o CounterForce-partner.exe`. After a change of the map: `python3 host/walls.py`. The 3DS test version: `TEST=1 sh cia/make_cia.sh`.
+
+Error numbers on the 3DS: 11 try again, 104 the other side reset the line, 111 refused, 116 no answer in time, 118 no way there. The number after the slash is what `poll()` said. `host/net/like3ds.c` makes a PC act like the 3DS while it connects.
