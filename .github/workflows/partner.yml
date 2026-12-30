@@ -2,7 +2,7 @@
 name: Test partner
 on:
   push:
-    branches: [online-test]
+    branches: [main, online-test]
 permissions:
   contents: read
 jobs:

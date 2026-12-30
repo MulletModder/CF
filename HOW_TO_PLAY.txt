@@ -1,4 +1,4 @@
-COUNTER FORCE v0.4 - a round-based team shooter for the Nintendo 3DS
+COUNTER FORCE v0.5 - a round-based team shooter for the Nintendo 3DS
 
 INSTALL (pick one)
 - Fizzkeg.cia: copy it to the SD card, open FBI, choose the file, then "Install CIA".

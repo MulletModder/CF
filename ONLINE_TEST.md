@@ -1,12 +1,12 @@
 # Online test
 
-This branch is only for testing online play. The normal game is on `main`.
+Tools for testing online play with a second player on a PC.
 
 **CounterForce-partner.exe** is a second player for Windows. It joins the room of a 3DS with the room code, or opens a room for the 3DS to join, plays by itself, and writes `online-test-log.txt` next to itself: how long joining took, the way the line goes (relay or same Wi-Fi), the answer time, and every silence over half a second. The log has room codes in it, but no IP addresses. The program uses the network the same way the game does and changes nothing else on the PC. It has no window with pictures.
 
 **CounterForce-partner.html** is the same second player as one web page, for a PC that doesn't run the program. Open it in a browser. It only works over the internet relays, through their secure WebSocket ports. Build it with `docker run --rm -v $PWD:/src emscripten/emsdk sh host/web/build.sh`.
 
-**CounterForce-test.cia** is the 3DS game as "Counter Force TEST", next to the normal one. While a room waits for players it shows each internet relay and the step that failed:
+**CounterForce-test.cia** is the 3DS game as "Counter Force TEST", next to the normal one. While no relay answers, the room screen shows each internet relay and the step that failed:
 
 - `no address found`: the 3DS couldn't look up the relay's name
 - `connect, error N` or `connect, no answer`: the relay can't be reached from this network
