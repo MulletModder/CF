@@ -1,4 +1,4 @@
-FIZZKEG v0.2 - a round-based team shooter for the Nintendo 3DS
+COUNTER FORCE v0.3 - a round-based team shooter for the Nintendo 3DS
 
 INSTALL (pick one)
 - Fizzkeg.cia: copy it to the SD card, open FBI, choose the file, then "Install CIA".
@@ -6,25 +6,22 @@ INSTALL (pick one)
 Sound needs the usual dspfirm.cdc file on the SD card. If other homebrew has sound, this will too.
 
 THE GAME
-Rustlers carry one bomb. Plant it on pad 1 or pad 2 and guard it until it goes off.
-Wardens stop them, or defuse it in time. Win rounds to earn caps, and spend caps on gear.
+Insurgents carry one bomb. Plant it on pad 1 or pad 2 and guard it until it goes off.
+Infidels stop them, or defuse it in time. Win rounds to earn caps, and spend caps on gear.
 Bots fill both teams. First to 7 rounds wins, and the sides switch after 6 rounds.
 
-PLAY ONLINE (up to 8 players, no PC needed)
+PLAY ONLINE (no PC needed: up to 4 players over the internet, up to 8 on the same Wi-Fi)
 Every player needs their own 3DS, Wi-Fi and the same version of the game.
 1. One player picks "Play online", then "Host a match". A six-character room code appears.
 2. Tell your friends the code. They pick "Play online", then "Join with a code", and type it in.
 3. The host picks the sides, bots, team size and length, then START.
 Friends can also join while a match is running. Bots fill the empty places and take over for anyone who leaves.
 The match runs on the host's 3DS, so it ends when the host leaves. Pausing does not stop an online match.
-On the same Wi-Fi, the 3DSes find each other without the internet.
-Over the internet, the 3DSes first swap addresses, scrambled with the room code, through a free public message
-service, and then talk directly to each other. So players in a room can see each other's internet address:
-share the code only with people you trust.
-If it says that your router blocks direct play, let someone else host, or use another Wi-Fi or a phone hotspot.
-If the free services ever stop, others can be set in /3ds/Fizzkeg/net.txt, one on each line:
+Players never get each other's internet address. Over the internet everything goes through a free public relay
+service, scrambled with the room code. Only that service sees where a 3DS connects from, like any website does.
+On the same Wi-Fi the 3DSes talk directly inside your home network, even without the internet.
+The free service has no guarantees. To use another one, put this line in /3ds/Fizzkeg/net.txt on every 3DS:
    broker HOST PORT     (MQTT, no password)
-   stun HOST PORT
 
 BUTTONS (New 3DS)                    BUTTONS (older 3DS)
 Circle Pad   move                    Circle Pad   move
@@ -48,6 +45,10 @@ Height moves your head and your view, so a short PAL sees less and a tall one is
 GUN SKINS AND CRATES
 Win a match to earn a crate, then open it in "Gun skins" with X. A crate never holds a skin you already have.
 There are 20: 3 rare, 7 camos and 10 wraps. A skin works on every gun, and L and R change the gun.
+
+BOTS
+The attackers gather outside the pad, one of them watches the other way, and then they go in together from two sides.
+The defenders split over both pads and the middle, and regroup before they retake a pad. Bots take cover to reload.
 
 CHICKENS
 They run from gunfire and from anyone who gets close. A hit one leaves feathers and comes back later.

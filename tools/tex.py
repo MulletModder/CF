@@ -1,4 +1,5 @@
 # Draws every texture for FIZZKEG from scratch. Output: raw RGBA with a small header.
+import os
 import numpy as np, struct, sys, math
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 R=np.random.RandomState(7); OUT=sys.argv[1]; F=sys.argv[2]
@@ -69,6 +70,8 @@ post(0,0,(196,72,48),(255,236,200),'PAD 1','LOADING DOCK',36); post(128,0,(40,11
 post(0,128,(250,200,70),(110,50,30),'GLUG','NOW EXTRA LOUD',40); post(128,128,(240,232,214),(196,72,48),'OOPS','0 DAYS SINCE LAST',38); save('signs',im)
 im=Image.new('RGB',(16,16),(255,255,255)); save('white',im)
 n=sum(np.roll(noise(64,3),(k*17,k*29),(0,1))*(1 if k%2 else .7) for k in range(3)); q=np.quantile(n,(.3,.55,.82)); g=np.full((64,64),232.); g[n<q[1]]=184; g[n<q[0]]=132; g[n>q[2]]=255
+_l=Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'logo.png')) # the Counter Force logo, black on clear
+_h=round(384*_l.height/_l.width); _t=Image.new('RGBA',(512,128),(0,0,0,0)); _t.paste(_l.resize((384,_h),Image.LANCZOS),(0,0)); _a=np.array(_t); _a[...,:3]=255; save('logo',Image.fromarray(_a))
 save('camo',Image.fromarray(np.repeat(g[...,None],3,2).astype('uint8')))
 # soft round blob for smoke, shadows and flashes
 y,x=np.mgrid[0:64,0:64]; r=np.hypot(x-31.5,y-31.5)/31.5; a=np.clip(1-r,0,1); a=a*a*(3-2*a)

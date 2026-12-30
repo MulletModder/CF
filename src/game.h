@@ -26,7 +26,7 @@ typedef struct {
   float nextFire,reload,swap,kick,crouch,blind,step,walk,flash,hurt,deadT,useT; int prevButtons; V3 hurtDir;
   int money,kills,deaths,roundKills; Look look; Input in; uint8_t paint[W_POPPER],skin[W_POPPER];   // paint: the owner's choice for each gun, skin: what is on the gun now
   // bot brain
-  int path[160],pathN,pathI; float think,repath,react,seenT,hold,burst,strafeT; int strafe,target,goalKind,job; V3 goal,lastSeen,aimErr,hear; float hearT,stuck; V3 stuckPos; int planned;
+  int path[160],pathN,pathI; float think,repath,react,seenT,hold,burst,strafeT; int strafe,target,goalKind,job; V3 goal,lastSeen,aimErr,hear; float hearT,stuck; V3 stuckPos; int planned; float coverT,coverCd,aidT;
 } Player;
 typedef struct { V3 pos,vel; int type,owner; float fuse; bool on; } Nade;
 typedef struct { V3 pos; float t; bool on; } Smoke;
@@ -41,7 +41,8 @@ enum { PH_BUY,PH_LIVE,PH_PLANTED,PH_END,PH_MATCH };
 typedef struct { int who,victim,w,head; float t; } Feed;
 typedef struct {
   Player p[MAXP]; int n,human,phase,round,score[2],loss[2],winner,reason,firstTo,skill; float time,clock,beep;
-  int carrier; bool kegDown,planted,defused; V3 keg; float kegT; int plantSite,plan; float planT;
+  int carrier; bool kegDown,planted,defused; V3 keg; float kegT; int plantSite,plan; float planT; int tac,go; float goT;   // tac: how the rustlers play this round, go: they are on their way in (or the wardens are retaking)
+ 
   Nade nade[16]; Smoke smoke[6]; Drop drop[16]; Event ev[MAXEV]; int nev; Feed feed[5]; uint32_t rng; int swapped,matchWinner,alert; float alertT; Chick chick[NCHICK]; uint32_t crng; bool client;   // client: a copy of a match that another console runs
 } Game;
 typedef struct { float a[3],b[3]; } Box;

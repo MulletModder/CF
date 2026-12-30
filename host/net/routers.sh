@@ -10,9 +10,9 @@ ip -n ${X}ra addr add 203.0.113.10/25 dev wan; ip -n ${X}rb addr add 203.0.113.1
 ip -n ${X}a addr add 192.168.1.20/24 dev eth; ip -n ${X}b addr add 192.168.1.20/24 dev eth; ip -n ${X}ra route add default via 203.0.113.1; ip -n ${X}rb route add default via 203.0.113.129; for c in a b; do ip -n $X$c route add default via 192.168.1.1; done
 for n in net ra rb; do ip netns exec $X$n sysctl -qw net.ipv4.ip_forward=1; done
 nat(){ local f=""; [ "$2" = strict ] && f="--random-fully"; ip netns exec $X$1 iptables -t nat -A POSTROUTING -o wan -j MASQUERADE $f; ip netns exec $X$1 iptables -A FORWARD -i wan -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT; ip netns exec $X$1 iptables -A FORWARD -i wan -j DROP; ip netns exec $X$1 iptables -A INPUT -i wan -m conntrack ! --ctstate ESTABLISHED,RELATED -j DROP; }
-nat ra $2; nat rb $3
-export NET_FILE=$T/net.txt NET_WAIT=2 NET_DELAY=${4:-0}; printf 'broker 198.51.100.5 11883\nstun 198.51.100.5 13478\nstun 198.51.100.5 13479\n' > $NET_FILE
-ip netns exec ${X}net python3 host/net/meet.py 198.51.100.5 11883 13478 13479 > $T/meet.log & M=$!; sleep .5
+nat ra $2; nat rb $3; for r in ra rb; do ip netns exec $X$r iptables -N OTHER; ip netns exec $X$r iptables -A OTHER; ip netns exec $X$r iptables -I FORWARD -o wan ! -d 198.51.100.5 -j OTHER; done
+export NET_FILE=$T/net.txt NET_WAIT=2 NET_DELAY=${4:-0}; printf 'broker 198.51.100.5 11883\n' > $NET_FILE
+ip netns exec ${X}net python3 host/net/meet.py 198.51.100.5 11883 > $T/meet.log & M=$!; sleep .5
 ip netns exec ${X}a build/host net host $S Hosty > $T/h.log 2>&1 & A=$!; for i in $(seq 60); do grep -q ^CODE $T/h.log && break; sleep .2; done; export NET_CODE=$(sed -n 's/^CODE //p' $T/h.log)
 ip netns exec ${X}b build/host net join $((S-6)) Pal > $T/g.log 2>&1 & B=$!; wait $A $B; kill $M
-echo "host $2, guest $3: $(grep -c ^pub $T/meet.log) messages through the meeting point; guest: $(grep -E 'END|MSG' $T/g.log | tr '\n' ' ') first picture: $(grep -m1 phase $T/g.log)"; [ -s $T/g.log ] && grep -q ^POS $T/g.log && python3 host/net/check.py $T/h.log $T/g.log
+echo "host $2, guest $3: packets to anywhere but the broker: $(for r in ra rb; do ip netns exec $X$r iptables -nvxL OTHER | awk 'NR==3{print $1}'; done | tr '\n' ' '); guest: $(grep -E 'END|MSG' $T/g.log | tr '\n' ' ') first picture: $(grep -m1 phase $T/g.log)"; [ -s $T/g.log ] && grep -q ^POS $T/g.log && python3 host/net/check.py $T/h.log $T/g.log

@@ -6,17 +6,17 @@
 #include <stdio.h>
 const WeaponDef WD[W_COUNT]={
 //  name       what              price rew dmg mag res pel auto team delay reload spread kick pierce speed falloff
- {"Spanner","melee",                0,900, 45, 0,  0, 1,1,-1, .55f,0,    0,     0,   .85f,5.1f,0},
- {"Pip","starter pistol",         150,300, 27,14, 56, 1,0,-1, .16f,1.8f,.010f,.010f,.50f,5.0f,.75f},
- {"Thumper","heavy pistol",       650,300, 56, 7, 28, 1,0,-1, .32f,2.1f,.011f,.045f,.85f,4.9f,.85f},
- {"Zipper","light SMG",          1300,500, 25,32, 96, 1,1,-1, .082f,2.2f,.020f,.010f,.58f,4.9f,.65f},
- {"Barndoor","pump shotgun",   1500,800, 21, 6, 30, 9,0,-1, .70f,2.6f,.050f,.060f,.65f,4.7f,.42f},
- {"Clatter","rustler rifle",     2600,300, 35,30, 90, 1,1, 0, .104f,2.4f,.010f,.017f,.78f,4.5f,.93f},
- {"Steady","warden rifle",       2900,300, 31,28, 84, 1,1, 1, .096f,2.7f,.008f,.013f,.72f,4.5f,.94f},
- {"Stork","long rifle",          4300,150,112, 5, 25, 1,0,-1,1.30f,3.2f,.070f,.080f,.95f,4.1f,1},
- {"Popper","blast can",           300,300, 95, 1,  0, 1,0,-1, .80f,0,0,0,.6f,4.9f,1},
- {"Fogger","smoke can",           300,300,  0, 1,  0, 1,0,-1, .80f,0,0,0,0,4.9f,1},
- {"Glint","flash bulb",           200,300,  0, 1,  0, 1,0,-1, .80f,0,0,0,0,4.9f,1}};
+ {"Wrench","melee",                0,900, 45, 0,  0, 1,1,-1, .55f,0,    0,     0,   .85f,5.1f,0},
+ {"Glock 17","starter pistol",         150,300, 27,17, 51, 1,0,-1, .16f,1.8f,.010f,.010f,.50f,5.0f,.75f},
+ {"S&W 686","heavy revolver",       650,300, 56, 7, 28, 1,0,-1, .32f,2.1f,.011f,.045f,.85f,4.9f,.85f},
+ {"MP5K","light SMG",          1300,500, 25,30, 90, 1,1,-1, .082f,2.2f,.020f,.010f,.58f,4.9f,.65f},
+ {"Rem. 870","pump shotgun",   1500,800, 21, 6, 30, 9,0,-1, .70f,2.6f,.050f,.060f,.65f,4.7f,.42f},
+ {"AK-47","insurgent rifle",     2600,300, 35,30, 90, 1,1, 0, .104f,2.4f,.010f,.017f,.78f,4.5f,.93f},
+ {"M4A1","infidel rifle",       2900,300, 31,30, 90, 1,1, 1, .096f,2.7f,.008f,.013f,.72f,4.5f,.94f},
+ {"M24","sniper rifle",          4300,150,112, 5, 25, 1,0,-1,1.30f,3.2f,.070f,.080f,.95f,4.1f,1},
+ {"MK3A2","blast grenade",           300,300, 95, 1,  0, 1,0,-1, .80f,0,0,0,.6f,4.9f,1},
+ {"M18","smoke grenade",           300,300,  0, 1,  0, 1,0,-1, .80f,0,0,0,0,4.9f,1},
+ {"M84","flashbang",           200,300,  0, 1,  0, 1,0,-1, .80f,0,0,0,0,4.9f,1}};
 const char*BOTN[16]={"Biscuit","Olga","Tuck","Mabel","Ringo","Dot","Hank","Pickle","Suds","Greta","Moss","Juno","Barney","Fern","Clem","Yuki"};
 Box*boxes; int nboxes;
 #define RAD .33f
@@ -80,10 +80,12 @@ static void push(int c,float k){if(hn>=NC*4)return;int i=hn++;while(i&&hk[(i-1)/
 static int popm(void){int r=heap[0],c=heap[--hn];float k=hk[hn];int i=0;for(;;){int j=i*2+1;if(j>=hn)break;if(j+1<hn&&hk[j+1]<hk[j])j++;if(hk[j]>=k)break;heap[i]=heap[j];hk[i]=hk[j];i=j;}heap[i]=c;hk[i]=k;return r;}
 static bool findpath(Game*g,Player*p,V3 to,int flavour){
   int s=nearest(p->pos),e=nearest(to);p->pathN=p->pathI=0;if(s<0||e<0)return false;
+  static uint8_t crowd[NC];memset(crowd,0,sizeof crowd);V3 A=cellp(s),Z=cellp(e);
+  for(int j=0;j<g->n;j++){Player*q=&g->p[j];if(q==p||!q->alive||!q->isBot||q->team!=p->team)continue;for(int k=q->pathI;k<q->pathN;k++){int c=q->path[k];V3 v=cellp(c);if(len(sub(v,A))<4||len(sub(v,Z))<4)continue;for(int m=0;m<5;m++){int o=c+(m==1?1:m==2?-1:m==3?NW:m==4?-NW:0);if(o>=0&&o<NC&&crowd[o]<24)crowd[o]+=m?2:3;}}}
   for(int i=0;i<NC;i++){gc[i]=1e9;closed[i]=0;}hn=0;gc[s]=0;from[s]=-1;push(s,0);V3 E=cellp(e);int guard=0;
   while(hn&&guard++<9000){int c=popm();if(c==e)break;if(closed[c])continue;closed[c]=1;
     for(int k=0;k<8;k++)if(linkc(c,k)){int n=c+DX[k]+DZ[k]*NW;if(closed[n])continue;float w=k>3?1.414f:1;
-      int fr=0;for(int m=0;m<4;m++)fr+=!navok[n+(m==0?1:m==1?-1:m==2?NW:-NW)];w+=fr*.35f; // keep off the walls
+      int fr=0;for(int m=0;m<4;m++)fr+=!navok[n+(m==0?1:m==1?-1:m==2?NW:-NW)];w+=fr*.35f+crowd[n]*.12f; // keep off the walls, and off the ways team mates take
       if(flavour){uint32_t h=((c%NW)/8*73856093u)^((c/NW)/8*19349663u)^(flavour*83492791u);w*=1+((h>>7)&7)*.13f;}
       for(int j=0;j<g->n;j++)if(!g->p[j].alive&&g->p[j].team==p->team&&g->phase!=PH_BUY){V3 d=sub(g->p[j].pos,cellp(n));if(fabsf(d.x)+fabsf(d.z)<4)w+=.6f;}
       if(gc[c]+w<gc[n]){gc[n]=gc[c]+w;from[n]=c;V3 q=cellp(n);float ax=fabsf(q.x-E.x),az=fabsf(q.z-E.z);push(n,gc[n]+(ax>az?ax+.414f*az:az+.414f*ax));}}}
@@ -199,7 +201,7 @@ static void act(Game*g,int i,float dt){Player*p=&g->p[i];Input*in=&p->in;
   bool use=false;
   if((b&IN_USE)&&p->ground){
     if(g->phase==PH_LIVE&&g->carrier==i&&in_pad(p->pos)>=0){use=true;if(p->useT<=0)emit(g,EV_PLANT,i,0,0,p->pos,p->pos);p->useT+=dt;
-      if(p->useT>=3&&!g->client){g->planted=true;g->plantSite=in_pad(p->pos);g->keg=add(p->pos,mul(fwd(p->yaw,0),.5f));g->keg.y=p->pos.y;if(overlap(g->keg,.5f,.2f))g->keg=p->pos;g->carrier=-1;g->phase=PH_PLANTED;g->kegT=40;p->useT=0;p->money+=300;emit(g,EV_PLANT,i,1,0,g->keg,g->keg);for(int j=0;j<g->n;j++)g->p[j].planned=0;}}
+      if(p->useT>=3&&!g->client){g->planted=true;g->plantSite=in_pad(p->pos);g->keg=add(p->pos,mul(fwd(p->yaw,0),.5f));g->keg.y=p->pos.y;if(overlap(g->keg,.5f,.2f))g->keg=p->pos;g->carrier=-1;g->phase=PH_PLANTED;g->go=0;g->kegT=40;p->useT=0;p->money+=300;emit(g,EV_PLANT,i,1,0,g->keg,g->keg);for(int j=0;j<g->n;j++)g->p[j].planned=0;}}
     else if(g->phase==PH_PLANTED&&p->team==WARDEN&&len(sub(g->keg,p->pos))<1.5f){use=true;if(p->useT<=0)emit(g,EV_DEFUSE,i,0,0,p->pos,p->pos);p->useT+=dt;if(p->useT>=(p->kit?4.5f:9)&&!g->client){g->defused=true;p->money+=300;p->useT=0;emit(g,EV_DEFUSE,i,1,0,g->keg,g->keg);end_round(g,WARDEN,2);}}}
   if(!use)p->useT=0;
   if(!g->client)for(int j=0;j<16;j++){Drop*d=&g->drop[j];if(!d->on||len(sub(d->pos,p->pos))>1.0f)continue;bool prim=d->w>=W_ZIPPER;
@@ -210,17 +212,56 @@ static const Skill SK[3]={{.75f,.085f,4.5f,.30f,.35f},{.42f,.045f,7.5f,.42f,.2f}
 static const float HOLD[2][7][2]={{{47.5f,9.5f},{53.5f,6.5f},{44.5f,6.5f},{40.5f,8.5f},{52.5f,14.5f},{44.5f,13.5f},{38.5f,14.5f}},{{41.5f,35.5f},{50.5f,43.5f},{37.5f,43.5f},{48.5f,37.5f},{53.5f,38.5f},{36.5f,36.5f},{45.5f,37.5f}}};
 static const float MID[4][2]={{36.5f,22.5f},{37.5f,27.5f},{42.5f,25.5f},{30.5f,22.5f}};
 static void go(Game*g,Player*p,V3 to){p->goal=to;p->repath=0;p->pathN=0;p->hold=0;}
-static V3 pick(Game*g,int site){int k=(int)(rnd(g)*7)%7;return v3(HOLD[site][k][0],site?0:(k<2?1:0),HOLD[site][k][1]);}
+// where the rustlers gather before they go in: from the west, and through the middle
+static const float STAGE[2][2][2]={{{25.5f,8.5f},{36.0f,16.5f}},{{24.0f,40.5f},{37.0f,28.0f}}};
+static const float LURK[2][2]={{31.5f,38.5f},{27.5f,8.5f}};   // the lone player waits near the other pad
+static const float RALLY[2][3][2]={{{49.5f,18.5f},{37.0f,14.5f},{31.0f,8.5f}},{{49.5f,30.5f},{37.5f,29.5f},{31.0f,40.5f}}};
+static V3 mate_goal(const Player*q){return q->isBot&&q->pathN&&q->pathI<q->pathN?q->goal:q->pos;}
+// how free a place is: the distance to the nearest place that a team mate has or wants
+static float room(Game*g,int i,V3 c){float m=9;for(int j=0;j<g->n;j++){Player*q=&g->p[j];if(j==i||!q->alive||q->team!=g->p[i].team)continue;V3 d=sub(mate_goal(q),c);d.y=0;float l=len(d);if(l<m)m=l;}return m;}
+static V3 holdp(int site,int k){return v3(HOLD[site][k][0],site?0:(k<2?1:0),HOLD[site][k][1]);}
+static V3 pick(Game*g,int i,int site){V3 best=holdp(site,0);float bs=-99;for(int k=0;k<7;k++){V3 c=holdp(site,k);float s=room(g,i,c)+rnd(g)*3.5f;
+    if(g->phase==PH_PLANTED){float l=len(sub(c,g->keg));if(!los(g,add(c,v3(0,1.4f,0)),add(g->keg,v3(0,.5f,0)),false))s-=4;if(l<3)s-=3;}
+    if(s>bs){bs=s;best=c;}}return best;}
+static V3 near_to(Game*g,int i,float x,float z,float r){V3 best=v3(x,0,z);float bs=-99;for(int k=0;k<9;k++){V3 c=v3(x+rs(g)*r,0,z+rs(g)*r);int n=nearest(c);if(n<0)continue;c=cellp(n);float s=room(g,i,c)-len(sub(c,v3(x,c.y,z)))*.3f;if(s>bs){bs=s;best=c;}}return best;}
+static int route(Game*g,const Player*p){return g->tac==1?p->job&1:p->job==2||p->job==3;}   // 0 from the west, 1 through the middle
 static void plan(Game*g,int i){Player*p=&g->p[i];p->planned=1;
-  if(g->phase==PH_PLANTED){if(p->team==WARDEN)go(g,p,g->keg);else go(g,p,pick(g,g->plantSite));return;}
-  if(p->team==RUSTLER){if(g->carrier==i){V3 c=padc(g->plan);c.x+=rs(g)*1.2f;c.z+=rs(g)*1.0f;go(g,p,c);}else if(g->kegDown&&rnd(g)<.6f)go(g,p,g->keg);else go(g,p,p->job==4&&g->time<g->planT+30?v3(22.5f,0,28.5f):pick(g,g->plan));}
-  else{int j=p->job;if(j==4){int k=(int)(rnd(g)*4)%4;go(g,p,v3(MID[k][0],0,MID[k][1]));}else go(g,p,pick(g,j&1));}}
-static void bot(Game*g,int i,float dt){Player*p=&g->p[i];Input*in=&p->in;Skill sv=SK[g->skill];const Skill*sk=&sv;if(p->team==WARDEN&&g->phase==PH_LIVE&&p->pathN==p->pathI){sv.react*=.65f;sv.err*=.85f;}in->mx=in->mz=0;in->want=-1;int b=0;if(!p->alive)return;
+  if(g->phase==PH_PLANTED){
+    if(p->team==RUSTLER){go(g,p,pick(g,i,g->plantSite));return;}
+    if(!g->go){int b=0;float bs=-99;for(int k=0;k<3;k++){V3 c=v3(RALLY[g->plantSite][k][0],0,RALLY[g->plantSite][k][1]);float s=room(g,i,c)*1.5f-len(sub(c,p->pos))*.7f;if(s>bs){bs=s;b=k;}}go(g,p,near_to(g,i,RALLY[g->plantSite][b][0],RALLY[g->plantSite][b][1],1.6f));return;}
+    int first=-1;float bd=1e9;for(int j=0;j<g->n;j++)if(g->p[j].alive&&g->p[j].isBot&&g->p[j].team==WARDEN){float l=len(sub(g->p[j].pos,g->keg))-(g->p[j].kit?6:0);if(l<bd){bd=l;first=j;}}
+    if(first==i)go(g,p,g->keg);else go(g,p,pick(g,i,g->plantSite));return;}   // one defuses, the others cover
+  if(p->team==RUSTLER){
+    if(g->carrier==i&&(g->go||g->clock<32)&&g->phase==PH_LIVE&&(g->time>g->goT+1.6f||alive_n(g,RUSTLER)<2)){V3 c=padc(g->plan);c.x+=rs(g)*1.2f;c.z+=rs(g)*1.0f;go(g,p,c);return;}
+    if(p->job==4&&g->carrier!=i&&g->tac!=1&&g->time<g->goT+(g->go?7:999)){go(g,p,near_to(g,i,LURK[g->plan][0],LURK[g->plan][1],2.2f));return;}
+    if(!g->go){int r=route(g,p);go(g,p,near_to(g,i,STAGE[g->plan][r][0],STAGE[g->plan][r][1],3.2f));return;}
+    if(g->kegDown&&g->carrier<0&&rnd(g)<.4f){go(g,p,near_to(g,i,g->keg.x,g->keg.z,4));return;}
+    go(g,p,pick(g,i,g->plan));return;}
+  if(p->job==4){V3 best=v3(MID[0][0],0,MID[0][1]);float bs=-99;for(int k=0;k<4;k++){V3 c=v3(MID[k][0],0,MID[k][1]);float s=room(g,i,c)+rnd(g)*5;if(s>bs){bs=s;best=c;}}go(g,p,best);}
+  else go(g,p,pick(g,i,p->job&1));}
+// the shared part: when to go in together
+static void team_think(Game*g){
+  if(g->phase!=PH_LIVE&&g->phase!=PH_PLANTED)return;
+  if(g->phase==PH_LIVE&&!g->go){int all=0,here=0;for(int i=0;i<g->n;i++){Player*p=&g->p[i];if(!p->alive||p->team!=RUSTLER||!p->isBot||(p->job==4&&g->carrier!=i))continue;all++;int r=route(g,p);V3 d=sub(p->pos,v3(STAGE[g->plan][r][0],p->pos.y,STAGE[g->plan][r][1]));here+=len(d)<6;}
+    float t=105-g->clock,wait=g->tac==1?0:g->tac==2?34:20;
+    if((g->tac==1&&t>.1f)||(here>=all&&t>wait-8)||t>wait+12){int a=alive_n(g,RUSTLER),b=alive_n(g,WARDEN);
+      if(g->tac!=1&&a<b-1&&rnd(g)<.6f&&g->clock>62){g->plan^=1;g->tac=1;}   // it went badly here: try the other pad
+      g->go=1;g->goT=g->time;for(int i=0;i<g->n;i++){Player*p=&g->p[i];if(p->alive&&p->isBot&&p->team==RUSTLER){p->planned=0;if(g->tac!=1&&g->carrier!=i&&(p->nades[2]||p->nades[1])&&p->target<0){p->hear=padc(g->plan);p->hearT=1.8f;p->react=.6f;p->in.want=p->nades[2]?W_GLINT:W_FOGGER;sel(g,i,p->in.want);}}}}}
+  if(g->phase==PH_PLANTED&&!g->go){int all=0,here=0;for(int i=0;i<g->n;i++){Player*p=&g->p[i];if(!p->alive||p->team!=WARDEN||!p->isBot)continue;all++;here+=p->planned&&len(sub(p->pos,p->goal))<2.2f;}
+    if(here>=all||g->kegT<25){g->go=1;g->goT=g->time;for(int i=0;i<g->n;i++)if(g->p[i].isBot&&g->p[i].team==WARDEN)g->p[i].planned=0;}}}
+// a place close by that the enemy can't see
+static bool cover(Game*g,Player*p,const Player*e){V3 eye=add(e->pos,v3(0,eye_h(e),0));float bs=1e9;V3 best=p->pos;
+  for(int k=0;k<14;k++){int c=nearest(add(p->pos,v3(rs(g)*6,0,rs(g)*6)));if(c<0)continue;V3 q=cellp(c);float l=len(sub(q,p->pos));if(l<.8f||l>=bs||fabsf(q.y-p->pos.y)>.7f)continue;
+    if(!los(g,add(p->pos,v3(0,.8f,0)),add(q,v3(0,.8f,0)),false)||los(g,eye,add(q,v3(0,1.3f,0)),false))continue;bs=l;best=q;}
+  if(bs>1e8f)return false;go(g,p,best);p->planned=1;return true;}
+static void bot(Game*g,int i,float dt){Player*p=&g->p[i];Input*in=&p->in;Skill sv=SK[g->skill];const Skill*sk=&sv;if(p->team==WARDEN&&g->phase==PH_LIVE&&p->pathN==p->pathI){sv.react*=.9f;}in->mx=in->mz=0;in->want=-1;int b=0;if(!p->alive)return;p->coverT-=dt;p->coverCd-=dt;
   V3 eye=add(p->pos,v3(0,eye_h(p),0));p->think-=dt;p->hearT-=dt;
   if(p->think<=0){p->think=.11f+rnd(g)*.05f;int best=-1;float bd=1e9;V3 f=fwd(p->yaw,p->pitch);
     if(p->blind<.8f)for(int j=0;j<g->n;j++){Player*e=&g->p[j];if(!e->alive||e->team==p->team)continue;V3 h=add(e->pos,v3(0,eye_h(e)-.1f,0)),d=sub(h,eye);float l=len(d);if(l>60)continue;if(j!=p->target&&dot(norm(d),f)<sk->fov&&l>2.5f)continue;if(!los(g,eye,h,true)&&!los(g,eye,add(e->pos,v3(0,.7f,0)),true))continue;if(j==p->target)l*=.7f;if(l<bd){bd=l;best=j;}}
-    if(best>=0){if(p->target!=best){p->react=sk->react*(.7f+rnd(g)*.6f);p->aimErr=v3(rs(g),rs(g),0);p->target=best;}p->seenT=g->time;p->lastSeen=g->p[best].pos;if(p->team==WARDEN&&g->phase==PH_LIVE&&g->p[best].pos.x>33&&g->alertT<g->time){int s=g->p[best].pos.z<22?0:1;g->alertT=g->time+7;g->alert=s;for(int j=0;j<g->n;j++)if(j!=i&&g->p[j].team==WARDEN&&g->p[j].isBot&&g->p[j].target<0&&((g->p[j].job&1)!=s||g->p[j].job==4)&&(g->p[best].pos.x>40||g->carrier==best||rnd(g)<.5f)){g->p[j].job=s;g->p[j].planned=0;}}}
-    else if(p->target>=0){p->target=-1;p->hear=p->lastSeen;p->hearT=2.5f;}}
+    if(best>=0){if(p->target!=best){p->react=sk->react*(.7f+rnd(g)*.6f);p->aimErr=v3(rs(g),rs(g),0);p->target=best;}p->seenT=g->time;p->lastSeen=g->p[best].pos;if(p->team==WARDEN&&g->phase==PH_LIVE&&g->p[best].pos.x>33&&g->alertT<g->time){int s=g->p[best].pos.z<22?0:1;g->alertT=g->time+7;g->alert=s;int stay=-1;float sd=-1;for(int j=0;j<g->n;j++)if(j!=i&&g->p[j].alive&&g->p[j].team==WARDEN&&g->p[j].isBot&&g->p[j].job!=4&&(g->p[j].job&1)!=s&&g->carrier!=best){float l=len(sub(g->p[j].pos,g->p[best].pos));if(l>sd){sd=l;stay=j;}}for(int j=0;j<g->n;j++)if(j!=i&&j!=stay&&g->p[j].team==WARDEN&&g->p[j].isBot&&g->p[j].target<0&&((g->p[j].job&1)!=s||g->p[j].job==4)&&(g->p[best].pos.x>40||g->carrier==best||rnd(g)<.5f)){g->p[j].job=s;g->p[j].planned=0;}}}
+    else if(p->target>=0){p->target=-1;p->hear=p->lastSeen;p->hearT=2.5f;}
+    if(best<0&&g->skill&&g->time>p->aidT&&p->coverT<=0&&g->carrier!=i&&g->phase<PH_END&&!(g->phase==PH_PLANTED&&p->team==WARDEN))for(int j=0;j<g->n;j++){Player*q=&g->p[j];   // help a team mate who is in a fight, on a way of one's own
+      if(j==i||!q->alive||q->team!=p->team||!q->isBot||q->target<0||len(sub(q->lastSeen,p->pos))>17)continue;p->hear=q->lastSeen;p->hearT=1.2f;if(rnd(g)<.6f){go(g,p,q->lastSeen);p->planned=1;}p->aidT=g->time+5+rnd(g)*3;break;}}
   if(!p->planned)plan(g,i);
   float ty=p->yaw,tp=0;bool fight=false;
   if(p->target>=0&&g->p[p->target].alive){Player*e=&g->p[p->target];fight=true;p->react-=dt;V3 c=add(e->pos,v3(0,(g->skill>0&&(i+g->round)%3==0)?eye_h(e)-.12f:.85f,0)),d=sub(c,eye);float l=len(d);
@@ -229,29 +270,32 @@ static void bot(Game*g,int i,float dt){Player*p=&g->p[i];Input*in=&p->in;Skill s
     float off=fabsf(wrap(ty-p->yaw))+fabsf(tp-p->pitch);
     if(p->react<=0&&off<.05f+.5f/(l+1)){p->burst-=dt;const WeaponDef*w=&WD[p->cur];if(p->burst>-sk->burst*(l<9?3:1)){if(w->automatic||((int)(g->time*(p->cur==W_STORK?20:6.5f)+i)&1))b|=IN_FIRE;}else if(p->burst<-sk->burst*(l<9?3:1)-.28f)p->burst=0;}
     if(p->cur==W_STORK&&l>8)b|=IN_AIM;
+    if(g->skill&&p->coverT<=0&&p->coverCd<=0&&l>4&&p->useT<=0&&(p->hp<38||p->ammo[p->cur]==0||p->reload>0||p->blind>.8f)){p->coverCd=5;if(cover(g,p,e))p->coverT=1.6f+rnd(g);}
     p->strafeT-=dt;if(p->strafeT<=0){p->strafeT=.35f+rnd(g)*.6f;p->strafe=(int)(rnd(g)*3)-1;}
-    if(p->cur==W_BARNDOOR&&l>7)in->mz=1;else if(l<16||p->cur<W_ZIPPER)in->mx=p->strafe*(g->skill?1:.5f);if(l>16&&g->skill&&p->strafe==0)b|=IN_CROUCH;
+    if(p->cur==W_BARNDOOR&&l>7)in->mz=1;else if(l<16||p->cur<W_ZIPPER)in->mx=p->strafe*(g->skill?1:.5f);if(l>16&&g->skill&&p->strafe==0)b|=IN_CROUCH;if(g->skill&&(b&IN_FIRE)&&l>(g->skill>1?10:15))in->mx=0; // stand still to hit something far away
     if(p->cur>=W_POPPER||p->cur==0)in->want=p->primary&&p->ammo[p->primary]+p->res[p->primary]>0?p->primary:p->pistol;
     else if(p->ammo[p->cur]==0&&l<14&&p->cur==p->primary&&p->ammo[p->pistol]>0)in->want=p->pistol;
   }else{p->target=-1;p->burst=0;
     if(p->cur<W_POPPER&&p->cur!=p->primary&&p->primary&&p->ammo[p->primary]+p->res[p->primary]>0)in->want=p->primary;
-    else if(p->cur>0&&p->cur<W_POPPER&&p->ammo[p->cur]<WD[p->cur].mag*.55f&&g->time-p->seenT>1.2f)b|=IN_RELOAD;}
+    else if(p->cur>0&&p->cur<W_POPPER&&p->ammo[p->cur]<WD[p->cur].mag*.55f&&g->time-p->seenT>(p->coverT>0?.15f:1.2f))b|=IN_RELOAD;}
   bool wantUse=false;
   if(g->phase==PH_LIVE&&g->carrier==i&&in_pad(p->pos)>=0&&(!fight)){V3 d=sub(p->goal,p->pos);d.y=0;if(len(d)<1.6f||p->useT>0)wantUse=true;}
   if(g->phase==PH_PLANTED&&p->team==WARDEN&&len(sub(g->keg,p->pos))<1.35f&&(!fight||g->kegT<(p->kit?6:10.5f))){wantUse=true;for(int j=0;j<g->n;j++)if(j!=i&&g->p[j].alive&&g->p[j].team==WARDEN&&g->p[j].useT>0&&p->useT<=0)wantUse=false;}
   if(wantUse){b|=IN_USE;if(g->phase==PH_PLANTED)b|=IN_CROUCH;if(fight)b&=~IN_FIRE;tp=-.5f;}
-  else if(!fight||(p->cur==W_BARNDOOR)){ // travel
+  else if(!fight||p->cur==W_BARNDOOR||p->coverT>0){ // travel
     V3 d=sub(p->goal,p->pos);d.y=0;float gl=len(d);p->repath-=dt;
     if(p->pathN==0&&gl>.8f&&p->repath<=0){findpath(g,p,p->goal,(g->round*7+i*3+p->job)|1);p->repath=1.0f+rnd(g);}
     if(p->pathN&&p->pathI<p->pathN){V3 c=cellp(p->path[p->pathI]);V3 e=sub(c,p->pos);e.y=0;
       while(len(e)<.45f&&++p->pathI<p->pathN){c=cellp(p->path[p->pathI]);e=sub(c,p->pos);e.y=0;}
       int la=p->pathI+5<p->pathN?p->pathI+5:p->pathN-1;V3 lk=sub(cellp(p->path[la]),p->pos);
       if(!fight&&fabsf(lk.x)+fabsf(lk.z)>.5f)ty=atan2f(-lk.x,-lk.z);
-      if(p->pathI<p->pathN){V3 n=norm(e);float sy=sinf(p->yaw),cy=cosf(p->yaw);in->mx=n.x*cy-n.z*sy;in->mz=-n.x*sy-n.z*cy;}
+      if(p->pathI<p->pathN){V3 n=norm(e);float slow=1;
+        for(int j=0;j<g->n&&g->phase!=PH_BUY;j++){Player*q=&g->p[j];if(j==i||!q->alive||q->team!=p->team)continue;V3 o=sub(p->pos,q->pos);o.y=0;float l=len(o);if(l<2.2f&&l>.01f&&len(e)>.2f){n=add(n,mul(o,(2.2f-l)*.45f/l));if(j<i&&dot(o,n)<0&&q->pathI<q->pathN)slow=.62f;}}n=mul(norm(n),slow);float sy=sinf(p->yaw),cy=cosf(p->yaw);in->mx=n.x*cy-n.z*sy;in->mz=-n.x*sy-n.z*cy;}
       p->stuck+=dt;if(p->stuck>.7f){if(len(sub(p->pos,p->stuckPos))<.25f&&g->phase!=PH_BUY){b|=IN_JUMP;p->pathN=0;p->repath=0;in->mx=rs(g);in->mz=rs(g);if(rnd(g)<.3f)p->planned=0;}p->stuck=0;p->stuckPos=p->pos;}
     }else{p->hold+=dt; // arrived: watch, then move on
-      float lim=p->team==WARDEN&&g->phase==PH_LIVE?9:4;if(g->phase==PH_PLANTED&&p->team==WARDEN)lim=.3f;
-      if(p->hold<=dt*1.5f||(int)(p->hold/2.2f)!=(int)((p->hold-dt)/2.2f)){V3 look;if(p->team==WARDEN&&g->phase==PH_LIVE)look=v3(p->pos.x-10,0,p->pos.z+rs(g)*9);else look=add(p->pos,v3(rs(g)*9,0,rs(g)*9));if(los(g,eye,add(look,v3(0,1,0)),false)||p->hold>1)p->aimErr=v3(look.x-p->pos.x,0,look.z-p->pos.z);}
+      float lim=p->team==WARDEN&&g->phase==PH_LIVE?12:5;if(g->phase==PH_PLANTED&&p->team==WARDEN&&g->go)lim=.3f;if(p->coverT>0)lim=9;if((i+g->round)%3==0&&g->skill&&g->phase!=PH_BUY&&p->hold>1)b|=IN_CROUCH;
+      if(p->hold<=dt*1.5f||(int)(p->hold/2.2f)!=(int)((p->hold-dt)/2.2f)){V3 to=p->team==WARDEN?(g->phase==PH_LIVE?v3(20,0,p->pos.z*.6f+9):g->keg):g->phase==PH_PLANTED?v3(51,0,26):padc(g->plan);to=sub(to,p->pos);to.y=0;to=norm(to);float bs=-1;
+        for(int k=0;k<8;k++){float a=rnd(g)*2*PI;V3 d=v3(cosf(a),0,sinf(a));float l=ray_world(eye,d,26,0),s=l*(.55f+.45f*dot(d,to))*(.6f+.4f*rnd(g));if(s>bs){bs=s;p->aimErr=d;}}}
       ty=atan2f(-p->aimErr.x,-p->aimErr.z);if(p->hold>lim){p->planned=0;}}
     if(p->hearT>0&&!wantUse){V3 h=sub(p->hear,p->pos);if(len(h)<14||p->hearT>1.5f)ty=atan2f(-h.x,-h.z);}
     if(g->phase==PH_LIVE&&p->cur<W_POPPER&&g->time-p->seenT>.6f&&p->hearT>0&&rnd(g)<dt*.5f){int k=(int)(rnd(g)*3)%3;float l=len(sub(p->hear,p->pos));if(p->nades[k]&&l>8&&l<22){in->want=W_POPPER+k;p->react=.6f;}}
@@ -266,12 +310,12 @@ static const float SCX[5]={49.6f,52.2f,51,54.4f,49.4f},SCZ[5]={24.6f,25,27,26.4f
 static void new_round(Game*g){
   if(!g->swapped&&g->score[0]+g->score[1]==g->firstTo-1){g->swapped=1;for(int i=0;i<g->n;i++){Player*p=&g->p[i];p->team^=1;p->money=800;p->primary=0;p->pistol=W_PIP;p->alive=false;p->kit=false;}int t=g->score[0];g->score[0]=g->score[1];g->score[1]=t;g->loss[0]=g->loss[1]=0;}
   if(!g->crng)g->crng=g->rng^0x5bd1e995u;for(int i=0;i<NCHICK;i++)chick_put(g,&g->chick[i]);
-  g->round++;g->phase=PH_BUY;g->clock=9;g->planted=g->defused=g->kegDown=false;g->carrier=-1;g->plan=rnd(g)<.5f?0:1;g->planT=g->time;g->alertT=0;memset(g->nade,0,sizeof g->nade);memset(g->smoke,0,sizeof g->smoke);memset(g->drop,0,sizeof g->drop);
+  g->round++;g->phase=PH_BUY;g->clock=9;g->planted=g->defused=g->kegDown=false;g->carrier=-1;g->plan=rnd(g)<.5f?0:1;g->go=0;g->goT=g->time;{float t=rnd(g);g->tac=t<.5f?0:t<.72f?1:2;}g->planT=g->time;g->alertT=0;memset(g->nade,0,sizeof g->nade);memset(g->smoke,0,sizeof g->smoke);memset(g->drop,0,sizeof g->drop);
   int c[2]={0,0};for(int i=0;i<g->n;i++){Player*p=&g->p[i];int s=c[p->team]++;bool r=p->team==RUSTLER;
     if(!p->alive){p->primary=0;p->pistol=W_PIP;p->skin[W_PIP]=p->paint[W_PIP];memset(p->nades,0,sizeof p->nades);p->armor=0;p->kit=false;}
     p->pos=r?v3(SPX[s],0,SPZ[s]):v3(SCX[s],0,SCZ[s]);p->vel=v3(0,0,0);p->yaw=r?-PI/2:PI/2;p->pitch=0;p->hp=100;p->alive=true;p->ground=true;p->crouch=p->blind=p->hurt=p->kick=p->reload=p->useT=p->flash=0;p->scoped=false;p->roundKills=0;p->slot=s;p->nextFire=0;
     for(int w=1;w<W_POPPER;w++)if(have(p,w)){p->ammo[w]=WD[w].mag;p->res[w]=WD[w].reserve;}
-    p->cur=p->primary?p->primary:p->pistol;p->swap=0;p->target=-1;p->planned=0;p->pathN=0;p->job=(s+g->round)%5;p->hearT=0;p->seenT=-9;p->think=i*.013f;p->stuck=0;p->in.yaw=p->yaw;p->in.pitch=0;p->in.buttons=0;}
+    p->cur=p->primary?p->primary:p->pistol;p->swap=0;p->target=-1;p->planned=0;p->pathN=0;p->job=(s+g->round)%5;p->hearT=0;p->seenT=-9;p->coverT=p->coverCd=p->aidT=0;p->think=i*.013f;p->stuck=0;p->in.yaw=p->yaw;p->in.pitch=0;p->in.buttons=0;}
   int k=(int)(rnd(g)*c[RUSTLER]);for(int i=0;i<g->n;i++)if(g->p[i].team==RUSTLER&&k--==0)g->carrier=i;
   for(int i=0;i<g->n;i++)if(g->p[i].isBot)botbuy(g,i);}
 static unsigned rlook(void*g){return (unsigned)(rnd(g)*65536);}
@@ -285,7 +329,7 @@ void game_act(Game*g,int i,const Input*in,float dt,bool quiet){int n=g->nev;g->p
 void game_think(Game*g,int i,float dt){bot(g,i,dt);}
 void game_step(Game*g,const Input*h,float dt){
   g->nev=0;g->time+=dt;if(g->phase==PH_MATCH)return;if(h&&g->human>=0)g->p[g->human].in=*h;
-  for(int i=0;i<g->n;i++)if(g->p[i].isBot)bot(g,i,dt);
+  team_think(g);for(int i=0;i<g->n;i++)if(g->p[i].isBot)bot(g,i,dt);
   for(int i=0;i<g->n;i++)if(!g->p[i].remote)act(g,i,dt);if(game_remote)game_remote(g,dt);nades(g,dt);chickens(g,dt);
   if(g->phase!=PH_PLANTED||1)g->clock-=dt;
   if(g->phase==PH_BUY){if(g->clock<=0){g->phase=PH_LIVE;g->clock=105;emit(g,EV_ROUND,-1,0,0,v3(0,0,0),v3(0,0,0));}}

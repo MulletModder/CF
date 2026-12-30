@@ -1,6 +1,8 @@
-# FIZZKEG
+# Counter Force
 
-An original round-based team shooter for the Nintendo 3DS: plant the bomb or stop it, 5 on 5, with bots or online with up to 8 players. All art, sound, music and the map are made by the scripts in `tools/`.
+(The files are still called Fizzkeg, the game's first name, so that updates keep your save.)
+
+An original round-based team shooter for the Nintendo 3DS: plant the bomb or stop it, 5 on 5, with bots or online with friends. All art, sound, music and the map are made by the scripts in `tools/`.
 
 [How to play](HOW_TO_PLAY.txt)
 
@@ -13,7 +15,7 @@ Every push builds it on GitHub. Open the **Actions** tab, pick the newest "Build
 
 ## Online play
 
-One 3DS hosts and runs the match; the others send their buttons and get the results. There is no server of our own. The room code finds the other 3DS through public MQTT brokers (only encrypted addresses pass through them), STUN finds each 3DS's internet address, and then the game goes directly from 3DS to 3DS over UDP. On the same Wi-Fi a broadcast is enough. There is no relay, so two strict routers can't reach each other.
+One 3DS hosts and runs the match; the others send their buttons and get the results. There is no server of our own. Over the internet every packet goes through a public MQTT broker, encrypted with a key made from the room code, and addresses are never sent, so players can't see each other's IP address. Only the broker sees where a 3DS connects from. The public brokers are free and come without guarantees, so internet rooms stop at 4 players and use half the update rate. On the same Wi-Fi the consoles talk directly over UDP, up to 8 players.
 
 ## Source
 
@@ -25,7 +27,7 @@ One 3DS hosts and runs the match; the others send their buttons and get the resu
 ## Build it yourself
 
     mkdir -p build; docker run --rm -v $PWD:/g devkitpro/devkitarm bash /g/ctr/build.sh
-    B=bannertool M=makerom VER=33 sh cia/make_cia.sh
+    B=bannertool M=makerom VER=48 sh cia/make_cia.sh
 
 The second line needs [makerom](https://github.com/3DSGuy/Project_CTR) and [bannertool](https://github.com/carstene1ns/3ds-bannertool). [build.yml](.github/workflows/build.yml) shows how to build both.
 

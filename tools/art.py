@@ -1,8 +1,11 @@
-# HOME Menu icon and banner, cut from the game's own test pictures
-from PIL import Image, ImageDraw, ImageFont, ImageEnhance
-f=lambda s:(lambda t:(t.set_variation_by_axes([900]),t)[1])(ImageFont.truetype('tools/Rubik.ttf',s))
-# the icon (cia/icon48.png) is finished art now, only the banner is redrawn
-b=Image.open('build/1title.ppm').crop((40,62,360,222)).resize((256,128),Image.LANCZOS).convert('RGBA'); d=ImageDraw.Draw(b)
-d.text((128,20),'FIZZKEG',font=f(40),fill=(250,196,64),stroke_width=4,stroke_fill=(60,24,16),anchor='mm'); b.save('cia/banner.png')
-import wave,numpy as np
-x=np.concatenate([np.fromfile('romfs/smoke.pcm','<i2')//2,np.fromfile('romfs/win.pcm','<i2')]); w=wave.open('cia/banner.wav','wb'); w.setparams((1,2,22050,0,'NONE','')); w.writeframes(x.astype('<i2').tobytes()); w.close()
+# HOME Menu banner and icon: the Counter Force logo on a grey gradient
+from PIL import Image
+import numpy as np
+def grey(w,h,lo=112,hi=242,cx=.5,cy=.42):
+    y,x=np.mgrid[0:h,0:w]; d=np.hypot((x/w-cx)*1.25,(y/h-cy)*1.35); g=hi-(hi-lo)*np.clip(d/.8,0,1)**1.3
+    return Image.fromarray(np.stack([g,g+1,g+3],2).clip(0,255).astype('uint8')).convert('RGBA')
+L=Image.open('tools/logo.png'); ink=Image.new('RGBA',L.size,(26,26,28,255)); ink.putalpha(L.getchannel('A'))
+def put(im,src,w,cx,cy): k=src.resize((w,round(w*src.height/src.width)),Image.LANCZOS); im.alpha_composite(k,(round(cx-k.width/2),round(cy-k.height/2)))
+b=grey(256,128); put(b,ink,240,128,62); b.save('cia/banner.png')
+f=Image.open('tools/pal.png')   # only the PAL
+i=grey(192,192); h=176; k=f.resize((round(h*f.width/f.height),h),Image.LANCZOS); i.alpha_composite(k,((192-k.width)//2,8)); i.resize((48,48),Image.LANCZOS).convert('RGB').save('cia/icon48.png'); i.save('build/icon_big.png')
