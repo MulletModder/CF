@@ -1,16 +1,42 @@
+<p align="center"><img src="docs/banner.png" width="640" alt="Counter Force"></p>
+
 # Counter Force
 
+A free round-based team shooter for the Nintendo 3DS. One team plants the bomb, the other stops it: 5 on 5, with bots or with friends online. You play as a PAL, a Personal Artillery Loser, that you make yourself.
 
-An original round-based team shooter for the Nintendo 3DS: plant the bomb or stop it, 5 on 5, with bots or online with friends. All art, sound, music and the map are made by the scripts in `tools/`.
+<p align="center"><img src="docs/bandanas.png" width="640" alt="Five PALs with yellow, blue, green, purple and white bandanas"></p>
 
-[How to play](HOW_TO_PLAY.txt)
+- Bots that split up, guard, regroup and cover each other
+- Online play with a room code, without showing anyone's IP address
+- A PAL maker with faces, hair, hats, glasses, masks and heights
+- 20 gun skins from crates that you win by playing. No real money
+- A bandana color for every player on your team, with the same color on the map
+- Chickens
+
+## Screenshots
+
+| Your team | Bomb planted | Shop |
+|:-:|:-:|:-:|
+| <img src="docs/team.png" width="260" alt="The team at the start of a round"> | <img src="docs/planted.png" width="260" alt="The bomb is planted and marked on the map"> | <img src="docs/shop.png" width="260" alt="Buying gear on the touch screen"> |
+| **PAL maker** | **Gun skins** | **Crates** |
+| <img src="docs/pal-maker.png" width="260" alt="Choosing hats and hair for a PAL"> | <img src="docs/gun-skins.png" width="260" alt="An M4A1 with the tiger skin"> | <img src="docs/crate.png" width="260" alt="Opening a crate"> |
+| **Online room** | **In a match** | |
+| <img src="docs/online-room.png" width="260" alt="A room with four players and its code"> | <img src="docs/match.png" width="260" alt="Playing with an AK-47, with the map below"> | |
+
+The pictures come from the PC test version, which draws the same screens as the 3DS.
 
 ## Get the game
 
-Every push builds it on GitHub. Open the **Actions** tab, pick the newest "Build" run with a green check, and download **Fizzkeg** at the bottom of its page. The zip holds:
+Scan this in FBI (Remote Install, Scan QR Code):
 
-- `Fizzkeg.cia`: install it with FBI
-- `Fizzkeg.3dsx`: for the Homebrew Launcher, in `/3ds` on the SD card
+<img src="docs/install-qr.png" width="220" alt="QR code that installs the game">
+
+You can also open the **Actions** tab, pick the newest "Build" run with a green check, and download **CounterForce** at the bottom of its page (GitHub asks you to sign in). The zip holds:
+
+- `CounterForce.cia`: install it with FBI
+- `CounterForce.3dsx`: for the Homebrew Launcher, in `/3ds` on the SD card
+
+[How to play](HOW_TO_PLAY.txt)
 
 ## Online play
 
@@ -26,7 +52,7 @@ One 3DS hosts and runs the match; the others send their buttons and get the resu
 ## Build it yourself
 
     mkdir -p build; docker run --rm -v $PWD:/g devkitpro/devkitarm bash /g/ctr/build.sh
-    B=bannertool M=makerom VER=48 sh cia/make_cia.sh
+    B=bannertool M=makerom VER=64 sh cia/make_cia.sh
 
 The second line needs [makerom](https://github.com/3DSGuy/Project_CTR) and [bannertool](https://github.com/carstene1ns/3ds-bannertool). [build.yml](.github/workflows/build.yml) shows how to build both.
 
@@ -49,3 +75,7 @@ Assets, only after changing the scripts:
 `NETSIM` adds the late and lossy line. The 3DS version is built without it.
 
 Font: Rubik, SIL Open Font License (`romfs/font-license.txt`).
+
+## About
+
+Counter Force is an original, free, fan-made game. The characters, map, sound, music and code were made for it. It is not affiliated with or endorsed by Valve or Nintendo, and it contains none of their files.

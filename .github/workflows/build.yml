@@ -36,8 +36,8 @@ jobs:
       - name: .cia
         run: B=$(find ~/bt/build -name bannertool -type f | head -1) M=~/ctr/makerom/bin/makerom VER=$((100 + GITHUB_RUN_NUMBER)) sh cia/make_cia.sh
       - name: Collect
-        run: mkdir out && cp build/Fizzkeg.cia build/Fizzkeg.3dsx HOW_TO_PLAY.txt out/
+        run: mkdir out && cp build/Fizzkeg.cia out/CounterForce.cia && cp build/Fizzkeg.3dsx out/CounterForce.3dsx && cp HOW_TO_PLAY.txt out/
       - uses: actions/upload-artifact@v4
         with:
-          name: Fizzkeg
+          name: CounterForce
           path: out/
