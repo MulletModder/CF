@@ -44,7 +44,7 @@ static void tap(uint32_t k){run(1,k);run(3,0);}
 static void touch(int x,int y){P.touch=P.touchDown=true;P.tx=x;P.ty=y;run(1,0);P.touchDown=false;run(2,0);P.touch=false;run(2,0);}
 void app_home(void);
 static void sel_top(void){app_home();}
-void app_faces(int);static void faces(void){for(int k=0;k<7;k++){clr(400);app_faces(k);char b[40];snprintf(b,40,"build/faces%d.ppm",k);FILE*f=fopen(b,"wb");fprintf(f,"P6 400 240 255\n");for(int i=0;i<96000;i++)fwrite(fb+i*4,1,3,f);fclose(f);}}
+void app_faces(int);static void faces(void){for(int k=0;k<8;k++){clr(400);app_faces(k);char b[40];snprintf(b,40,"build/faces%d.ppm",k);FILE*f=fopen(b,"wb");fprintf(f,"P6 400 240 255\n");for(int i=0;i<96000;i++)fwrite(fb+i*4,1,3,f);fclose(f);}}
 // online test: "net host" or "net join" with NET_CODE; plays by itself in real time and logs what it sees
 void app_auto(int);void app_cheat(int);extern float net_worst;extern int net_fix;
 static double sec(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return t.tv_sec+t.tv_nsec*1e-9;}

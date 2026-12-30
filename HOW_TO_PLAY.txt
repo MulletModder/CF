@@ -1,4 +1,4 @@
-COUNTER FORCE v0.3 - a round-based team shooter for the Nintendo 3DS
+COUNTER FORCE v0.4 - a round-based team shooter for the Nintendo 3DS
 
 INSTALL (pick one)
 - Fizzkeg.cia: copy it to the SD card, open FBI, choose the file, then "Install CIA".
@@ -26,7 +26,7 @@ The free service has no guarantees. To use another one, put this line in /3ds/Fi
 BUTTONS (New 3DS)                    BUTTONS (older 3DS)
 Circle Pad   move                    Circle Pad   move
 C-Stick      look                    A B X Y      look
-R / L        fire / aim              R / L        fire / aim
+R / L        fire / M24 scope        R / L        fire / M24 scope
 A (hold)     plant or defuse         D-pad up     plant or defuse     (hold)
 B            jump                    SELECT       jump
 X            swap gun                D-pad right  swap gun
@@ -34,6 +34,8 @@ Y            reload                  D-pad left   reload
 ZL           crouch                  D-pad down   crouch on/off
 ZR           throwables              touch screen throwables and shop
 SELECT       shop                    START        pause
+Everyone on your team wears a bandana in their own color and has the same color on the map.
+Insurgents always see the bomb on the map. Infidels see it once it is planted.
 You can also drag on the map to look around. Options has look speed, tilt to aim and aim help.
 
 YOUR PAL (Personal Artillery Loser)

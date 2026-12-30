@@ -18,7 +18,7 @@
 #include <netinet/tcp.h>
 #include <arpa/inet.h>
 #define PORT 24880
-#define VERSION 3
+#define VERSION 4
 int net_mode,net_state;char net_code[8],net_msg[96];NetSetup net_setup={0,1,5,7};
 typedef struct sockaddr_in Addr;
 static float now,stateT;static int us=-1;static uint8_t K[32],tag[4];static uint32_t myid;static Look myLook;static uint8_t myPaint[W_POPPER];
@@ -63,7 +63,7 @@ static void servers(void){static const char*B[NB]={"broker.emqx.io","test.mosqui
   FILE*f=plat_netfile()?fopen(plat_netfile(),"r"):0;if(f){char l[128],k[16],h[64];int p,nb=0;while(fgets(l,128,f))if(sscanf(l,"%15s %63s %d",k,h,&p)==3&&!strcmp(k,"broker")&&nb<NB){if(!nb)br[1].host[0]=0;strcpy(br[nb].host,h);br[nb++].port=p;}fclose(f);}}
 static uint32_t lookup(const char*h){struct in_addr a;if(inet_aton(h,&a))return a.s_addr;struct addrinfo hi,*r=0;memset(&hi,0,sizeof hi);hi.ai_family=AF_INET;hi.ai_socktype=SOCK_STREAM;uint32_t ip=0;if(!getaddrinfo(h,0,&hi,&r)&&r){ip=((Addr*)r->ai_addr)->sin_addr.s_addr;freeaddrinfo(r);}return ip;}
 // the host listens on .../h, every guest on a topic with its own number
-static int topic(char*o,uint32_t who){uint8_t h[32];derive("topic",h);strcpy(o,"counterforce/3/");for(int i=0;i<10;i++)sprintf(o+15+i*2,"%02x",h[i]);if(who)sprintf(o+35,"/%08x",(unsigned)who);else strcpy(o+35,"/h");return strlen(o);}
+static int topic(char*o,uint32_t who){uint8_t h[32];derive("topic",h);strcpy(o,"counterforce/4/");for(int i=0;i<10;i++)sprintf(o+15+i*2,"%02x",h[i]);if(who)sprintf(o+35,"/%08x",(unsigned)who);else strcpy(o+35,"/h");return strlen(o);}
 static void bdrop(Broker*b){if(b->s>=0)close(b->s);b->s=-1;b->st=b->ip?-1:0;b->t=now;b->n=b->nt=0;}
 static void bflush(Broker*b){if(b->s<0||!b->nt)return;int k=send(b->s,b->tx,b->nt,0);if(k<0){if(errno!=EAGAIN&&errno!=EWOULDBLOCK)bdrop(b);return;}memmove(b->tx,b->tx+k,b->nt-k);b->nt-=k;}
 static void bsend(Broker*b,const uint8_t*p,int n){if(b->s<0||b->nt+n>(int)sizeof b->tx)return;memcpy(b->tx+b->nt,p,n);b->nt+=n;bflush(b);}
@@ -169,7 +169,7 @@ static void snapin(Buf*b){uint32_t s=r32(b);if((int32_t)(s-pseq)<=0)return;int m
   pseq=s;cmid=m;cslot=slot;rounded|=rd!=g->round;if(rd!=g->round)for(int i=0;i<MAXP;i++)rn_[i]=0;g->phase=ph;g->round=rd;g->score[0]=r8(b);g->score[1]=r8(b);g->winner=r8(b);g->reason=r8(b);g->matchWinner=r8(b);g->firstTo=r8(b);g->n=r8(b);if(g->n>MAXP||g->n<2)return;int sw=r8(b);if(!(g->swapped==2&&sw==1))g->swapped=sw;
   g->clock=rf(b);g->kegT=rf(b);g->beep=rf(b);int f=r8(b);g->planted=f&1;g->defused=f>>1&1;g->kegDown=f>>2&1;g->plantSite=r8(b)&1;g->carrier=mps(r8(b));g->keg=rv(b);int rv_=r8(b);if(cros!=rv_)cros=cros;(void)rv_;
   float d=t-now-off;if(!synced||fabsf(d)>.3f){off=t-now;synced=true;}else off+=d*(d>0?.10f:.04f);
-  for(int k=0;k<g->n;k++){Player*p=&g->p[mp(k)];int fl=r8(b);V3 pos=rv(b);float yaw=r16(b)/A16,pi=(int8_t)r8(b)/80.f;p->hp=r8(b);p->armor=r8(b);bool was=p->alive;p->alive=fl&1;p->ground=fl>>1&1;p->isBot=fl>>2&1;p->team=fl>>3&1;p->scoped=fl>>4&1;p->kit=fl>>5&1;int cur=(int8_t)r8(b),pr=r8(b),ps=r8(b),sk=r8(b);if(cur<0||cur>=W_COUNT)cur=0;if(pr>=W_POPPER)pr=0;if(ps>=W_POPPER)ps=0;float cr=r8(b)/200.f,ki=r8(b)/1000.f;p->kills=r8(b);p->deaths=r8(b);int tg=mps(r8(b));p->target=tg>=MAXP?-1:tg;float ut=r8(b)/20.f;
+  for(int k=0;k<g->n;k++){Player*p=&g->p[mp(k)];p->band=k/2%NBAND;int fl=r8(b);V3 pos=rv(b);float yaw=r16(b)/A16,pi=(int8_t)r8(b)/80.f;p->hp=r8(b);p->armor=r8(b);bool was=p->alive;p->alive=fl&1;p->ground=fl>>1&1;p->isBot=fl>>2&1;p->team=fl>>3&1;p->scoped=fl>>4&1;p->kit=fl>>5&1;int cur=(int8_t)r8(b),pr=r8(b),ps=r8(b),sk=r8(b);if(cur<0||cur>=W_COUNT)cur=0;if(pr>=W_POPPER)pr=0;if(ps>=W_POPPER)ps=0;float cr=r8(b)/200.f,ki=r8(b)/1000.f;p->kills=r8(b);p->deaths=r8(b);int tg=mps(r8(b));p->target=tg>=MAXP?-1:tg;float ut=r8(b)/20.f;
     if(was&&!p->alive)p->deadT=0;if(k==slot){own.cur=cur;own.pri=pr;own.pis=ps;own.alive=p->alive;own.ground=p->ground;own.kit=p->kit;own.scoped=p->scoped;continue;}
     p->cur=cur;p->primary=pr;p->pistol=ps;if(cur<W_POPPER)p->skin[cur]=sk<NSKIN?sk:0;p->kick=ki;p->useT=ut;Samp*q=&ring[mp(k)][rn_[mp(k)]++%16];*q=(Samp){t,pos,yaw,pi,cr};}
   own.pos.x=rf(b);own.pos.y=rf(b);own.pos.z=rf(b);own.vel.x=rf(b);own.vel.y=rf(b);own.vel.z=rf(b);own.nf=rf(b);own.rl=rf(b);own.sw=rf(b);own.ki=rf(b);own.cr=rf(b);own.bl=rf(b);own.us=rf(b);own.sp=rf(b);own.hp=rf(b);own.ar=rf(b);own.money=(uint16_t)r16(b);own.pb=r8(b);for(int i=0;i<W_POPPER;i++){own.am[i]=r8(b);own.re[i]=r8(b);own.sk[i]=r8(b)%NSKIN;}for(int i=0;i<3;i++)own.na[i]=r8(b);if(b->bad)return;own.fresh=true;cack=ack;

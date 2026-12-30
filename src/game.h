@@ -26,8 +26,9 @@ typedef struct {
   float nextFire,reload,swap,kick,crouch,blind,step,walk,flash,hurt,deadT,useT; int prevButtons; V3 hurtDir;
   int money,kills,deaths,roundKills; Look look; Input in; uint8_t paint[W_POPPER],skin[W_POPPER];   // paint: the owner's choice for each gun, skin: what is on the gun now
   // bot brain
-  int path[160],pathN,pathI; float think,repath,react,seenT,hold,burst,strafeT; int strafe,target,goalKind,job; V3 goal,lastSeen,aimErr,hear; float hearT,stuck; V3 stuckPos; int planned; float coverT,coverCd,aidT;
+  int path[160],pathN,pathI; float think,repath,react,seenT,hold,burst,strafeT; int strafe,target,goalKind,job; V3 goal,lastSeen,aimErr,hear; float hearT,stuck; V3 stuckPos; int planned; float coverT,coverCd,aidT; uint8_t band;
 } Player;
+#define NBAND 5   // every player on a team wears a bandana in one of these colors
 typedef struct { V3 pos,vel; int type,owner; float fuse; bool on; } Nade;
 typedef struct { V3 pos; float t; bool on; } Smoke;
 typedef struct { V3 pos; int w,ammo,res,skin; bool on; } Drop;

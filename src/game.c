@@ -186,7 +186,7 @@ static void act(Game*g,int i,float dt){Player*p=&g->p[i];Input*in=&p->in;
   // weapon handling
   const WeaponDef*w=&WD[p->cur];p->nextFire-=dt;p->kick-=dt*(p->kick*5+.02f);if(p->kick<0)p->kick=0;if(p->swap>0)p->swap-=dt;
   if(in->want>=0){sel(g,i,in->want);w=&WD[p->cur];}
-  p->scoped=(b&IN_AIM)&&p->swap<=0&&p->reload<=0&&p->cur>W_SPANNER&&p->cur<W_POPPER&&(p->cur!=W_STORK||p->nextFire<.9f);
+  p->scoped=(b&IN_AIM)&&p->cur==W_STORK&&p->swap<=0&&p->reload<=0&&p->cur>W_SPANNER&&p->cur<W_POPPER&&(p->cur!=W_STORK||p->nextFire<.9f);
   if(p->reload>0){p->reload-=dt;if(p->reload<=0){int need=w->mag-p->ammo[p->cur],t=need<p->res[p->cur]?need:p->res[p->cur];p->ammo[p->cur]+=t;p->res[p->cur]-=t;}}
   bool gun=p->cur>W_SPANNER&&p->cur<W_POPPER;
   if((press&IN_RELOAD)&&gun&&p->reload<=0&&p->ammo[p->cur]<w->mag&&p->res[p->cur]>0){p->reload=w->reload;emit(g,EV_RELOAD,i,0,p->cur,p->pos,p->pos);}
@@ -320,7 +320,7 @@ static void new_round(Game*g){
   for(int i=0;i<g->n;i++)if(g->p[i].isBot)botbuy(g,i);}
 static unsigned rlook(void*g){return (unsigned)(rnd(g)*65536);}
 void game_start(Game*g,int per,int ht,int skill,int firstTo,const Look*me){uint32_t r=g->rng;memset(g,0,sizeof*g);g->rng=r?r:12345;g->n=per*2;g->skill=skill;g->firstTo=firstTo;g->human=me?0:-1;
-  int off=(int)(rnd(g)*16);for(int i=0;i<g->n;i++){Player*p=&g->p[i];p->team=(i&1)?!ht:ht;p->money=800;p->pistol=W_PIP;p->isBot=!(me&&i==0);Look*l=&p->look;
+  int off=(int)(rnd(g)*16);for(int i=0;i<g->n;i++){Player*p=&g->p[i];p->team=(i&1)?!ht:ht;p->band=i/2%NBAND;p->money=800;p->pistol=W_PIP;p->isBot=!(me&&i==0);Look*l=&p->look;
     if(me&&i==0)*l=*me;else{random_look(l,rlook,g);snprintf(l->name,12,"%s",BOTN[(off+i)%16]);
       for(int w=0;w<W_POPPER;w++)if(rlook(g)%4==0)p->paint[w]=rlook(g)%8==0?1+rlook(g)%3:SK_CAMO+rlook(g)%(NSKIN-SK_CAMO);}}
   new_round(g);}

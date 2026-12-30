@@ -51,7 +51,11 @@ def bar(f0,y0,f1,y1,hw,c,x=0): ext([(f0,y0),(f1,y0),(f1,y1),(f0,y1)],hw,c,x)
 HR=.31; HY=1.30
 new('HEAD'); ball(HR,(0,HY,0),(1,1.0,.97),n=16,m=10)
 new('BODY'); lathe([(0,.27),(.235,.27),(.262,.32),(.25,.5),(.205,.74),(.15,.95),(.09,1.01),(0,1.02)],14,uv=2)
-new('SCARF'); lathe([(.10,.90),(.165,.90),(.185,.95),(.165,1.0),(.10,1.0)],12) # neck gaiter in the team colour
+new('SCARF'); lathe([(.10,.885),(.185,.885),(.215,.935),(.19,.99),(.10,1.0)],12) # bandana around the neck, in the player's own colour
+for s in (-1,1): # it hangs down in front and on the back, so team mates see it from every side
+    f=.305 if s<0 else .315; P_=[(-.17,.94,s*.17),(.17,.94,s*.17),(-.115,.83,s*f),(.115,.83,s*f),(0,.665,s*(f+.004))]
+    for a,b,c in ((0,1,3),(0,3,2),(2,3,4)):
+        t=[np.array(P_[k]) for k in (a,b,c)]; t=t if s>0 else t[::-1]; q=np.cross(t[1]-t[0],t[2]-t[0]); q=q/np.linalg.norm(q); k=.80 if c==4 else .93; tri(t,[q]*3,[(0,0)]*3,(k,k,k))
 new('VEST'); V=(1,1,1); P1=(.82,.82,.82); lathe([(.225,.50),(.262,.51),(.232,.80),(.20,.83)],14,(0,0,0),(1.0,1,1.06)) # plate carrier, webbing, pouches
 for sx in (-1,1): ext([(-.17,.80),(.17,.80),(.13,.94),(-.13,.94)],.028,V,sx*.115)
 for px in (-.115,0,.115): ext([(.235,.51),(.325,.51),(.315,.665),(.235,.665)],.046,P1,px); ext([(.235,.635),(.333,.635),(.325,.69),(.235,.69)],.049,V,px)
