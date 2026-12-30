@@ -12,6 +12,7 @@ void net_join(const char*code,const Look*me,const uint8_t*paint);
 void net_close(const char*why);
 void net_poll(float dt);                        // call once per frame, always
 int  net_names(char out[8][12]);                // who is here; 0 is the host
+bool net_diag(int i,char*o,int n);              // what relay i is doing, as text; false: no such relay
 int  net_meeting(void);                         // meeting points reached so far
 void net_match(Game*g);                         // host: right after game_start, puts the friends into bot places
 void net_lobby(void);                           // host: back to the lobby
@@ -21,3 +22,9 @@ void net_buy(int item);
 V3   net_smooth(void);
 // platform
 bool plat_net(bool on); uint32_t plat_ip(void); void plat_random(uint8_t*b,int n); bool plat_ask(char*buf,int max,const char*hint); const char*plat_netfile(void);
+#ifdef NETSTATS
+typedef struct { int packets,gaps,hiccups,drops,rtt[300],rtts; float gap_sum,gap_max; } NetStats;   // rtt: button to answer, in steps of 10 ms
+extern NetStats net_stats; extern int net_nolan;   // net_nolan: always go through the internet
+int net_broker(int i,char*name,int max);   // -1 none, 0 no address found, 1 not connected, 2 ready
+int net_far(void);                         // -1 nobody yet, 0 same Wi-Fi, else the number of the broker
+#endif

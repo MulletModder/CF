@@ -1,0 +1,15 @@
+# Online test
+
+This branch is only for testing online play. The normal game is on `main`.
+
+**CounterForce-partner.exe** is a second player for Windows. It joins the room of a 3DS with the room code, or opens a room for the 3DS to join, plays by itself, and writes `online-test-log.txt` next to itself: how long joining took, the way the line goes (relay or same Wi-Fi), the answer time, and every silence over half a second. The log has room codes in it, but no IP addresses. The program uses the network the same way the game does and changes nothing else on the PC. It has no window with pictures.
+
+**CounterForce-test.cia** is the 3DS game as "Counter Force TEST", next to the normal one. While a room waits for players it shows each internet relay and the step that failed:
+
+- `no address found`: the 3DS couldn't look up the relay's name
+- `connect, error N` or `connect, no answer`: the relay can't be reached from this network
+- `greeting` or `line`: it was reached, but the talk with it broke off
+
+It also tries a third relay, looks up a name again if that failed, and doesn't depend on how the 3DS reports a finished connection.
+
+Build the partner on Linux: `x86_64-w64-mingw32-gcc -O2 -w -DNETSTATS -Ihost/win host/partner.c src/game.c src/net.c -static -lws2_32 -lwinmm -ladvapi32 -lm -o CounterForce-partner.exe`. After a change of the map: `python3 host/walls.py`. The 3DS test version: `TEST=1 sh cia/make_cia.sh`.

@@ -1,0 +1,28 @@
+# Builds the Windows test partner and lets two of them play each other on the build machine, through a stand-in relay on that same machine
+name: Test partner
+on:
+  push:
+    branches: [online-test]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        shell: bash
+        run: mkdir -p build && gcc -O2 -w -DNETSTATS -Ihost/win host/partner.c src/game.c src/net.c -static -lws2_32 -lwinmm -ladvapi32 -lm -o build/CounterForce-partner.exe
+      - name: Two of them in one match
+        shell: bash
+        run: |
+          printf 'broker 127.0.0.1 11883\n' > net.txt; export NET_FILE=$PWD/net.txt; X=$PWD/build/CounterForce-partner.exe
+          python host/net/meet.py 127.0.0.1 11883 > meet.log & sleep 2
+          mkdir a b; (cd a; $X host - 60 > ../host.txt) & sleep 8
+          C=$(sed -n 's/.*with the code  \(...\) \(...\).*/\1\2/p' host.txt); echo "code $C"
+          (cd b; $X net $C 40) | tee guest.txt; cat host.txt; grep -q 'Round 1, round starts' guest.txt; grep -q 'Whole session' guest.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CounterForce-partner
+          path: build/CounterForce-partner.exe
