@@ -350,6 +350,7 @@ void app_top(float eyeSide){(void)eyeSide;
   for(int i=0;i<4;i++){float x=22.0f+i*1.4f;Look l=i==1?S.me:cr[i];if(i!=1)l.height=2+i%3;else dskin=S.paint[cw[i]];if(i==2)dskin=3;if(i==3)dskin=2;dude(&l,i>1,v3(x,.9f*0,27.25f+(i==0||i==3?-.35f:0)),PI+(1.5f-i)*.16f+sinf(T*.9f+i)*.06f,sinf(T*.7f+i*2)*.05f,0,T*2+i,.25f,cw[i],0,0,i==0,0);dskin=0;}
   if(st==ST_LOBBY){gfx_2d();box2(50,14,300,212,30,31,34,232);char b[64],nm[8][12];bool in=net_state==NS_LOBBY;int n=in?net_names(nm):0;static const char*D[4]={"",".","..","..."};
     color(170,180,194,255);text(200,20,net_mode==NET_HOST?"Room code":"Room",0,1.05f,1);color(250,206,90,255);snprintf(b,64,"%.3s %.3s",net_code,net_code+3);text(200,36,b,1,1.7f,1);color(255,255,255,255);
+    if(net_mode==NET_HOST?in&&n<2:net_state==NS_WAIT){char d[96];color(150,160,174,255);for(int i=0;i<3;i++)if(net_diag(i,d,96))text(200,140+i*17,d,0,.86f,1);}
     if(!in){snprintf(b,64,"%s%s",net_state==NS_WAIT?"Looking for the host":"Connecting",D[(int)(T*2)&3]);text(200,110,b,0,1.1f,1);}
     else{for(int i=0;i<n;i++){float x=70+(i%2)*136,y=98+(i/2)*24;box2(x,y,128,21,i?84:120,i?87:84,i?93:36,255);color(255,255,255,255);text(x+8,y+1,nm[i],0,1,0);if(!i){color(255,220,150,255);text(x+122,y+1,"host",0,.86f,2);}}color(170,180,194,255);
       if(net_mode==NET_HOST){if(!net_meeting())text(200,200,"Same Wi-Fi only until the internet answers",0,.92f,1);else text(200,200,n<2?"Tell your friends the code":"Friends can also join during the match",0,.92f,1);}else text(200,200,"You're in!",0,1,1);}

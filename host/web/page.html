@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Counter Force test partner</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#26282c;color:#eceef1;font:17px/1.5 system-ui,sans-serif}main{max-width:720px;margin:0 auto;padding:32px 20px}h1{font-size:28px;margin:0 0 4px}p{margin:0 0 20px;color:#b9bec7}
+form{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:12px}label{flex:1 1 200px;font-size:15px;color:#b9bec7}input{display:block;width:100%;margin-top:4px;padding:10px 12px;font:600 24px/1.2 ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase;background:#17181b;color:#fff;border:1px solid #565b64;border-radius:4px}
+button{padding:12px 18px;font:600 17px/1.2 inherit;font-family:inherit;color:#fff;background:#585b61;border:0;border-radius:4px;cursor:pointer}button.main{background:#e89638;color:#1d1408}button:disabled{opacity:.45;cursor:default}:focus-visible{outline:3px solid #fface4;outline-color:#ffd27a;outline-offset:2px}
+#state{font-weight:600;margin:20px 0 8px;color:#ffd27a}pre{background:#17181b;border-radius:4px;padding:14px;min-height:180px;max-height:50vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.55 ui-monospace,monospace;margin:0 0 12px}.row{display:flex;flex-wrap:wrap;gap:10px}
+</style></head><body><main>
+<h1>Counter Force test partner</h1><p>Claude joins your room over the internet and plays by itself. Host a match on your 3DS and type its room code here.</p>
+<form id="f"><label>Room code<input id="code" maxlength="7" autocomplete="off" spellcheck="false" required></label><button class="main" id="join" disabled>Join the room</button><button type="button" id="host" disabled>Open a room instead</button></form>
+<div id="state" role="status">Loading</div><pre id="log" tabindex="0" aria-label="Test log"></pre>
+<div class="row"><button id="stop" disabled>Stop the test</button><button id="copy">Copy the log</button><button id="save">Save the log</button></div>
+</main><script id="w" type="text/plain">@@WORKER@@</script><script>
+const $=i=>document.getElementById(i),log=[];let busy=false;
+const w=new Worker(URL.createObjectURL(new Blob([$('w').textContent.replace(/<\\\/script/g,'</'+'script')],{type:'text/javascript'})));
+const set=b=>{busy=b;$('join').disabled=$('host').disabled=b;$('stop').disabled=!b;};
+const add=t=>{log.push(t);const p=$('log'),end=p.scrollTop+p.clientHeight>p.scrollHeight-30;p.textContent+=t+'\n';if(end)p.scrollTop=p.scrollHeight;};
+w.onmessage=e=>{const d=e.data;if(d.ready){set(false);$('state').textContent='Ready';}if(d.line){add(d.line);if(!/So far|relay/.test(d.line))$('state').textContent=d.line.replace(/^\[.*?\] /,'');}if(d.done){set(false);$('state').textContent='Test over. Copy or save the log and send it to Claude.';}};
+w.onerror=e=>{$('state').textContent='The page could not start: '+e.message;};
+const relay=new URLSearchParams(location.hash.slice(1)).get('relay');  // for tests: another relay
+const start=(host,code)=>{set(true);add('==== '+new Date().toLocaleString()+(host?', room opened by the page':', joining over the internet'));w.postMessage({host,code,relay});};
+$('f').onsubmit=e=>{e.preventDefault();if(!busy)start(false,$('code').value.replace(/\s/g,''));};$('host').onclick=()=>start(true,'');$('stop').onclick=()=>w.postMessage({stop:1});
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(log.join('\n'));$('copy').textContent='Copied';}catch(e){getSelection().selectAllChildren($('log'));$('copy').textContent='Selected, press Ctrl+C';}setTimeout(()=>$('copy').textContent='Copy the log',2500);};
+$('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([log.join('\r\n')],{type:'text/plain'}));a.download='online-test-log.txt';a.click();};
+</script></body></html>
