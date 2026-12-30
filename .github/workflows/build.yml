@@ -17,7 +17,8 @@ jobs:
         run: |
           gcc -O2 -g -w -DNETSIM -fsanitize=address,undefined host/host.c src/app.c src/game.c src/net.c -lm -o build/host
           sh host/net/local.sh 3 40 50 2 | tee online.txt
-          test "$(grep -c 'alive differs 0 of' online.txt)" = 3
+          # the two logs are sampled a moment apart, so a death can land in between: up to 1 in 100 may differ
+          test "$(awk '/alive differs/{for(i=1;i<NF;i++)if($i=="differs"&&$(i+1)*100<=$(i+3)&&$(i+3)>300)n++}END{print n+0}' online.txt)" = 3
           ! grep -E 'ERROR|runtime error|^MSG' online.txt
   build:
     runs-on: ubuntu-24.04
