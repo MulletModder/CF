@@ -18,6 +18,12 @@ static void nap(void){Sleep(8);}
 void plat_random(uint8_t*b,int n){if(!RtlGenRandom(b,n))exit(1);}
 uint32_t plat_ip(void){ // the address of the home network, only used to find a 3DS on it. Asking for a route sends nothing
   int s=socket(AF_INET,SOCK_DGRAM,0);struct sockaddr_in a={0};a.sin_family=AF_INET;a.sin_port=htons(9);a.sin_addr.s_addr=htonl(0x08080808);uint32_t r=0;int l=sizeof a;if(!connect(s,(struct sockaddr*)&a,sizeof a)&&!getsockname(s,(struct sockaddr*)&a,&l))r=a.sin_addr.s_addr;closesocket(s);return r;}
+#elif defined(__EMSCRIPTEN__)
+#include <emscripten.h>
+static double sec(void){return emscripten_get_now()/1000;}
+static volatile int stop;static void nap(void){emscripten_sleep(8);stop=EM_ASM_INT({return self.stopit?1:0;});}
+void plat_random(uint8_t*b,int n){EM_ASM({crypto.getRandomValues(HEAPU8.subarray($0,$0+$1));},b,n);}
+uint32_t plat_ip(void){return 0;}
 #else
 #include <unistd.h>
 #include <ifaddrs.h>
@@ -64,6 +70,10 @@ static int session(int host,const char*code,int secs){Look me;memset(&me,0,sizeo
   if(!ok)for(int i=0;i<3;i++){char d[96];if(net_diag(i,d,96))say("Relay %s",d);}
   if(net_state==NS_FAIL||net_msg[0])say("Ended: %s",net_msg);else say("Stopped");if(g0)report("Whole session",sec()-g0);net_close(0);return ok;}
 static bool ask(const char*q,char*o,int n){printf("%s",q);fflush(stdout);if(!fgets(o,n,stdin))return false;o[strcspn(o,"\r\n")]=0;return true;}
+#ifdef __EMSCRIPTEN__
+int main(void){return 0;}
+EMSCRIPTEN_KEEPALIVE void go(int host,const char*code){static bool once;if(!once){nboxes=NWALLS;boxes=(Box*)WALLS;nav_build();once=true;}char c[16];snprintf(c,16,"%s",code);t0=sec();stop=0;net_nolan=1;session(host,c,0);EM_ASM({self.finished();});}
+#else
 int main(int ac,char**av){t0=sec();signal(SIGINT,onstop);
 #ifdef _WIN32
   WSADATA w;if(WSAStartup(MAKEWORD(2,2),&w)){puts("Windows networking didn't start.");return 1;}timeBeginPeriod(1);
@@ -74,3 +84,4 @@ int main(int ac,char**av){t0=sec();signal(SIGINT,onstop);
   char a[64],c[64];for(;;){stop=0;puts("1  Join your 3DS's room over the internet, like a friend far away\n2  Join your 3DS's room on the same Wi-Fi\n3  Open a room here that your 3DS joins\n4  Quit");if(!ask("Type a number and press Enter: ",a,64)||a[0]=='4')break;if(a[0]<'1'||a[0]>'3')continue;
     c[0]=0;if(a[0]!='3'&&!ask("Room code on the 3DS: ",c,64))break;net_nolan=a[0]=='1';say(a[0]=='1'?"Test: join over the internet":a[0]=='2'?"Test: join on the same Wi-Fi":"Test: open a room");puts("Ctrl+C ends the test.");session(a[0]=='3',c,0);puts("\nThe results are in online-test-log.txt, next to this program.\n");}
   return 0;}
+#endif
