@@ -1,0 +1,26 @@
+; one shader for everything: matrix, tint, texture shift
+.fvec mvp[4], tint, uvo
+.constf k(1.0, 0.0039215686, 0.0, 0.0)
+.alias one k.xxxx
+.out opos position
+.out oclr color
+.out otc0 texcoord0
+.alias ipos v0
+.alias iuv v1
+.alias icol v2
+.proc main
+  mov r0.xyz, ipos
+  mov r0.w, one
+  dp4 opos.x, mvp[0], r0
+  dp4 opos.y, mvp[1], r0
+  dp4 opos.z, mvp[2], r0
+  dp4 opos.w, mvp[3], r0
+  mul r1, k.yyyy, icol
+  mul r1, tint, r1
+  min oclr, one, r1
+  add r2, uvo, iuv
+  mov otc0.x, r2.x
+  add otc0.y, one, -r2.y
+  mov otc0.zw, one
+  end
+.end

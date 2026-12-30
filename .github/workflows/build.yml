@@ -1,0 +1,42 @@
+name: Build
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bot matches
+        run: mkdir -p build && gcc -O2 -w host/sim.c src/game.c -lm -o build/sim && build/sim
+      - name: Online match with 3 guests and a bad connection
+        run: |
+          gcc -O2 -g -w -DNETSIM -fsanitize=address,undefined host/host.c src/app.c src/game.c src/net.c -lm -o build/host
+          sh host/net/local.sh 3 40 50 2 | tee online.txt
+          test "$(grep -c 'alive differs 0 of' online.txt)" = 3
+          ! grep -E 'ERROR|runtime error|^MSG' online.txt
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools for the .cia
+        run: |
+          git clone -q --depth 1 -b makerom-v0.18.4 https://github.com/3DSGuy/Project_CTR ~/ctr
+          make -s -C ~/ctr/makerom deps program > /dev/null 2>&1
+          git clone -q --depth 1 -b 1.2.3 https://github.com/carstene1ns/3ds-bannertool ~/bt
+          cmake -S ~/bt -B ~/bt/build -DCMAKE_BUILD_TYPE=Release > /dev/null && cmake --build ~/bt/build -j4 > /dev/null
+      - name: 3DS version
+        run: docker run --rm -v "$PWD:/g" devkitpro/devkitarm bash /g/ctr/build.sh
+      - name: .cia
+        run: B=$(find ~/bt/build -name bannertool -type f | head -1) M=~/ctr/makerom/bin/makerom VER=$((100 + GITHUB_RUN_NUMBER)) sh cia/make_cia.sh
+      - name: Collect
+        run: mkdir out && cp build/Fizzkeg.cia build/Fizzkeg.3dsx HOW_TO_PLAY.txt out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fizzkeg
+          path: out/
