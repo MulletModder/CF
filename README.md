@@ -1,6 +1,5 @@
 # Counter Force
 
-(The files are still called Fizzkeg, the game's first name, so that updates keep your save.)
 
 An original round-based team shooter for the Nintendo 3DS: plant the bomb or stop it, 5 on 5, with bots or online with friends. All art, sound, music and the map are made by the scripts in `tools/`.
 
