@@ -178,10 +178,10 @@ static void s_rest(Buf*b,bool slow,uint32_t f){Game*g=HG;int n=0;for(int i=0;i<1
 }
 static void snapshot(Peer*q,bool slow){Buf b=pk('S');w32(&b,++pseq);w8(&b,mid);wf(&b,HG->time);w32(&b,q->done);w8(&b,q->slot);s_mid(&b);s_own(&b,q->slot);uint32_t f=q->evAck;if(evHead-f>200)f=evHead-200;s_rest(&b,slow,f);out(&b,&q->a);}
 // over the internet the host says it once for all: 'O' has everybody's own part, 'A' the rest. The broker hands them out, so more players cost the host little
-static void tell(const Buf*b){bool did[NB+1]={0};for(int i=0;i<NPEER;i++)if(pe[i].on&&far_(&pe[i].a)){int v=pe[i].a.sin_zero[0];if(v>NB||did[v])continue;did[v]=true;Addr a=mkaddr(EVERYBODY,0);a.sin_zero[0]=v;out(b,&a);}}
+static void tellall(const Buf*b){bool did[NB+1]={0};for(int i=0;i<NPEER;i++)if(pe[i].on&&far_(&pe[i].a)){int v=pe[i].a.sin_zero[0];if(v>NB||did[v])continue;did[v]=true;Addr a=mkaddr(EVERYBODY,0);a.sin_zero[0]=v;out(b,&a);}}
 static void snapall(bool slow){Buf o=pk('O'),b=pk('A');int n=0;uint32_t f=evHead;w32(&o,++pseq);w32(&b,pseq);w8(&o,mid);for(int i=0;i<NPEER;i++)if(pe[i].on&&pe[i].slot>0&&far_(&pe[i].a))n++;if(!n)return;w8(&o,n);
   for(int i=0;i<NPEER;i++){Peer*q=&pe[i];if(!q->on||q->slot<=0||!far_(&q->a))continue;w32(&o,q->id);w32(&o,q->done);w8(&o,q->slot);int l=o.n;w8(&o,0);s_own(&o,q->slot);o.b[l]=o.n-l-1;if(evHead-q->evAck>evHead-f)f=q->evAck;}
-  if(evHead-f>26)f=evHead-26; /* somebody who is far behind misses old events instead of holding up the others */ tell(&o);w8(&b,mid);wf(&b,HG->time);int l=b.n;w16(&b,0);s_mid(&b);b.b[l]=b.n-l-2;b.b[l+1]=(b.n-l-2)>>8;s_rest(&b,slow,f);tell(&b);}
+  if(evHead-f>26)f=evHead-26; /* somebody who is far behind misses old events instead of holding up the others */ tellall(&o);w8(&b,mid);wf(&b,HG->time);int l=b.n;w16(&b,0);s_mid(&b);b.b[l]=b.n-l-2;b.b[l+1]=(b.n-l-2)>>8;s_rest(&b,slow,f);tellall(&b);}
 static void hostin(Buf*b,int ty,const Addr*from){
   if(ty=='J'){if(r8(b)!=VERSION)return;uint32_t id=r32(b);Look l;uint8_t pa[W_POPPER];rn(b,&l,sizeof l);rn(b,pa,W_POPPER);if(b->bad)return;clean(&l);for(int i=0;i<W_POPPER;i++)pa[i]=SKIN_OK(i,pa[i]);Peer*q=0;for(int i=0;i<NPEER;i++)if(pe[i].on&&pe[i].id==id)q=&pe[i];
     int room=0;if(playing)for(int i=1;i<HG->n;i++)room+=HG->p[i].isBot;else{room=net_setup.per*2-1;for(int i=0;i<NPEER;i++)room-=pe[i].on;}
@@ -199,8 +199,8 @@ static void hostin(Buf*b,int ty,const Addr*from){
 static void hostrun(void){
   for(int i=0;i<NPEER;i++)if(pe[i].on&&now-pe[i].last>8)leave(&pe[i]);
   if(playing){if(now-snapT>.048f){snapT=now;static int c;c++;bool ro=false,any=false;for(int i=0;i<NPEER;i++)if(pe[i].on&&pe[i].slot>0){Peer*q=&pe[i];if(far_(&q->a)){any=true;ro|=q->rosAck!=(rosVer&255);continue;}if(q->rosAck!=(rosVer&255)&&(c+i)%4==0){Buf b=pk('R');w32(&b,++pseq);w8(&b,mid);w8(&b,rosVer);w8(&b,HG->n);for(int k=0;k<HG->n;k++)wn(&b,&HG->p[k].look,sizeof(Look));out(&b,&q->a);}snapshot(q,(c+i)%4==0);}
-    if(any&&!(c&1)){if(ro&&c%8==4){Buf b=pk('R');w32(&b,++pseq);w8(&b,mid);w8(&b,rosVer);w8(&b,HG->n);for(int k=0;k<HG->n;k++)wn(&b,&HG->p[k].look,sizeof(Look));tell(&b);}snapall(c%8==0);}}}
-  else if(now-snapT>.25f){snapT=now;Buf b=pk('L');w32(&b,++pseq);char nm[8][12];int n=net_names(nm);w8(&b,n);for(int i=0;i<n;i++)wn(&b,nm[i],12);wn(&b,&net_setup,sizeof net_setup);for(int i=0;i<NPEER;i++)if(pe[i].on&&!far_(&pe[i].a))out(&b,&pe[i].a);tell(&b);}}
+    if(any&&!(c&1)){if(ro&&c%8==4){Buf b=pk('R');w32(&b,++pseq);w8(&b,mid);w8(&b,rosVer);w8(&b,HG->n);for(int k=0;k<HG->n;k++)wn(&b,&HG->p[k].look,sizeof(Look));tellall(&b);}snapall(c%8==0);}}}
+  else if(now-snapT>.25f){snapT=now;Buf b=pk('L');w32(&b,++pseq);char nm[8][12];int n=net_names(nm);w8(&b,n);for(int i=0;i<n;i++)wn(&b,nm[i],12);wn(&b,&net_setup,sizeof net_setup);for(int i=0;i<NPEER;i++)if(pe[i].on&&!far_(&pe[i].a))out(&b,&pe[i].a);tellall(&b);}}
 // ---------------------------------------------------------------- the guest
 typedef struct{float t;V3 p;float yaw,pitch,crouch;}Samp;static Samp ring[MAXP][16];static int rn_[MAXP];
 static Cmd pend[128];static uint32_t cseq,cack,evNext;static int buyq,cmid,cslot,cros,lastMid=-1;static float off,rtime,dtrem;static bool synced,rounded;static V3 err;static Event evq[128];static int nevq;static Look roster[MAXP];static int rosN;static bool rosNew;
