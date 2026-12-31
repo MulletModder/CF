@@ -1,0 +1,64 @@
+[me.arrive]
+Hi. I'm the one everybody is here for.
+Somebody ordered a winner?
+I hope there are snacks.
+Let's keep this friendly. Mostly.
+Did I leave the stove on?
+You brought a crowd. How nice of you.
+I was told there would be music.
+Fear me. Or wave. Waving is fine.
+Reporting for fun!
+I'm only here because the door was open.
+[me.start]
+Good luck. You'll want some.
+Let's play!
+No hard feelings, whatever happens.
+Watch closely. I only do this all day.
+I've been practising in the mirror.
+Loser buys the snacks.
+Please go easy on me.
+This is my serious face.
+May the best PAL win. Hi. That's me.
+I read the rules this time!
+[me.good]
+Did you see that?!
+I meant to do that.
+Too easy!
+Wow. Even I'm surprised.
+Write that one down!
+And that was my bad hand.
+Sorry! Not sorry.
+That's how we do it at home.
+Lucky me!
+Somebody get that on camera.
+[me.bad]
+Nice one!
+I'll remember that.
+Hey! No fair!
+The sun was in my eyes.
+I'm just warming up.
+Ouch. My pride.
+That was a practice one.
+Okay. Now I'm awake.
+Did the floor just move?
+Again! I dare you.
+[me.win]
+Good game! Mostly mine.
+And that's why they call me {you}.
+I'd like to thank my hands.
+Victory dance! Look away.
+You played well, {rival}.
+Same time tomorrow?
+Put it on my shelf.
+I did it? I did it!
+Who's next?
+[me.lose]
+Good game, {rival}.
+Rematch. Right now.
+I let you win. Ask anybody.
+Best of three?
+I demand a recount.
+I need a hug and a sandwich.
+You got lucky. Very, very lucky.
+Next time I bring my good shoes.
+Well, my hair won.

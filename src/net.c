@@ -18,10 +18,10 @@
 #include <netinet/tcp.h>
 #include <arpa/inet.h>
 #define PORT 24880
-#define VERSION 4
+#define VERSION NET_VERSION
 int net_mode,net_state;char net_code[8],net_msg[96];NetSetup net_setup={0,1,5,7};
 typedef struct sockaddr_in Addr;
-static float now,stateT;static int us=-1;static uint8_t K[32],tag[4];static uint32_t myid;static Look myLook;static uint8_t myPaint[W_POPPER];
+bool net_public;static float now,stateT;static int us=-1;static uint8_t K[32],tag[4];static uint32_t myid;static Look myLook;static uint8_t myPaint[W_POPPER];
 // ---------------------------------------------------------------- SHA-256, used for the topic, the key and the cipher stream
 static const uint32_t SK[64]={0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2};
 #define ROR(x,n) ((x)>>(n)|(x)<<(32-(n)))
@@ -39,7 +39,7 @@ static int unseal(const uint8_t*m,int n,uint8_t*o){static uint8_t b[SEALMAX+64];
 typedef struct{uint8_t b[1400];int n,r;bool bad;}Buf;
 static void w8(Buf*b,int v){if(b->n<1400)b->b[b->n++]=v;}static void w16(Buf*b,int v){w8(b,v);w8(b,v>>8);}static void w32(Buf*b,uint32_t v){w16(b,v);w16(b,v>>16);}static void wf(Buf*b,float f){uint32_t v;memcpy(&v,&f,4);w32(b,v);}static void wn(Buf*b,const void*p,int n){for(int i=0;i<n;i++)w8(b,((const uint8_t*)p)[i]);}
 static int r8(Buf*b){if(b->r>=b->n){b->bad=true;return 0;}return b->b[b->r++];}static int r16(Buf*b){int a=r8(b);return (int16_t)(a|r8(b)<<8);}static uint32_t r32(Buf*b){uint32_t a=(uint16_t)r16(b);return a|(uint32_t)(uint16_t)r16(b)<<16;}static float rf(Buf*b){uint32_t v=r32(b);float f;memcpy(&f,&v,4);return isfinite(f)?f:(b->bad=true,0);}static void rn(Buf*b,void*p,int n){for(int i=0;i<n;i++)((uint8_t*)p)[i]=r8(b);}
-static void wv(Buf*b,V3 v){w16(b,clampf(v.x*400,-32000,32000));w16(b,clampf(v.y*400,-32000,32000));w16(b,clampf(v.z*400,-32000,32000));}static V3 rv(Buf*b){float x=r16(b)/400.f,y=r16(b)/400.f;return v3(x,y,r16(b)/400.f);}
+static void wv(Buf*b,V3 v){w16(b,clampf(v.x*300,-32000,32000));w16(b,clampf(v.y*300,-32000,32000));w16(b,clampf(v.z*300,-32000,32000));}static V3 rv(Buf*b){float x=r16(b)/300.f,y=r16(b)/300.f;return v3(x,y,r16(b)/300.f);}
 #define A16 10430.378f
 static float wrapa(float a){while(a>PI)a-=2*PI;while(a<-PI)a+=2*PI;return a;}
 static void relay(const Buf*b,const Addr*a);static bool far_(const Addr*a){return !a->sin_port;}
@@ -68,28 +68,30 @@ static void servers(void){static const char*B[NB]={"broker.emqx.io","test.mosqui
   FILE*f=plat_netfile()?fopen(plat_netfile(),"r"):0;if(f){char l[128],k[16],h[64];int p,nb=0;while(fgets(l,128,f))if(sscanf(l,"%15s %63s %d",k,h,&p)==3&&!strcmp(k,"broker")&&nb<NB){if(!nb)for(int i=1;i<NB;i++)br[i].host[0]=0;strcpy(br[nb].host,h);br[nb++].port=p;}fclose(f);}}
 static uint32_t lookup(const char*h){struct in_addr a;if(inet_aton(h,&a))return a.s_addr;struct addrinfo hi,*r=0;memset(&hi,0,sizeof hi);hi.ai_family=AF_INET;hi.ai_socktype=SOCK_STREAM;uint32_t ip=0;if(!getaddrinfo(h,0,&hi,&r)&&r){ip=((Addr*)r->ai_addr)->sin_addr.s_addr;freeaddrinfo(r);}if(!ip){struct hostent*e=gethostbyname(h);if(e&&e->h_addr_list&&e->h_addr_list[0])memcpy(&ip,e->h_addr_list[0],4);}return ip;}
 // the host listens on .../h, every guest on a topic with its own number
-static int topic(char*o,uint32_t who){uint8_t h[32];derive("topic",h);strcpy(o,"counterforce/4/");for(int i=0;i<10;i++)sprintf(o+15+i*2,"%02x",h[i]);if(who)sprintf(o+35,"/%08x",(unsigned)who);else strcpy(o+35,"/h");return strlen(o);}
+static int topic(char*o,uint32_t who){uint8_t h[32];derive("topic",h);strcpy(o,"counterforce/5/");for(int i=0;i<10;i++)sprintf(o+15+i*2,"%02x",h[i]);if(who)sprintf(o+35,"/%08x",(unsigned)who);else strcpy(o+35,"/h");return strlen(o);}
 static void bdrop(Broker*b){if(!b->err)b->err=-1;b->step=b->st;if(b->s>=0)close(b->s);b->s=-1;b->st=b->ip?-1:0;b->t=now;b->n=b->nt=0;}
 static void bflush(Broker*b){if(b->s<0||!b->nt)return;int k=send(b->s,b->tx,b->nt,0);if(k<0){int e=errno;if(e!=EAGAIN&&e!=EWOULDBLOCK){b->err=e;bdrop(b);}return;}memmove(b->tx,b->tx+k,b->nt-k);b->nt-=k;}
 static void bsend(Broker*b,const uint8_t*p,int n){if(b->s<0||b->nt+n>(int)sizeof b->tx)return;memcpy(b->tx+b->nt,p,n);b->nt+=n;bflush(b);}
 // one packet to a player behind the broker. When the line is jammed the packet is dropped, like UDP would: newer ones follow
 static void relay(const Buf*p,const Addr*a){static uint8_t o[SEALMAX+100],in[SEALMAX];char t[48];int tl=topic(t,net_mode==NET_HOST?a->sin_addr.s_addr:0);if(p->n+4>SEALMAX)return;memcpy(in,&myid,4);memcpy(in+4,p->b,p->n);int n=p->n+4+16,rl=2+tl+n,k=0;o[k++]=0x30;if(rl>127){o[k++]=(rl&127)|128;o[k++]=rl>>7;}else o[k++]=rl;o[k++]=0;o[k++]=tl;memcpy(o+k,t,tl);k+=tl;seal(in,p->n+4,o+k);k+=n;
   int only=a->sin_zero[0];for(int i=0;i<NB;i++)if(br[i].st==3&&(!only||only==i+1)&&br[i].nt<2500)bsend(&br[i],o,k);}
-static void arrive(const uint8_t*m,int n,int via);
+static void arrive(const uint8_t*m,int n,int via);static void roomin(const char*t,int tl,const uint8_t*m,int n,bool kept);
+#define LTOPIC "counterforcelobby/1/"
+static int ltopic(char*o){return sprintf(o,LTOPIC "%08x",(unsigned)myid);}
 static void brun(Broker*b){
   if(!b->ip)return;if(b->st<=0){if(b->st<0&&now-b->t<4)return;b->s=socket(AF_INET,SOCK_STREAM,0);if(b->s<0){b->err=errno;b->step=0;b->st=-1;b->t=now;return;}nonblock(b->s);int one=1;setsockopt(b->s,IPPROTO_TCP,TCP_NODELAY,&one,sizeof one);Addr a=mkaddr(b->ip,htons(b->port));int r=connect(b->s,(struct sockaddr*)&a,sizeof a);if(r<0&&errno!=EINPROGRESS&&errno!=EWOULDBLOCK&&errno!=EALREADY){b->err=errno;bdrop(b);return;}b->st=1;b->err=0;b->t=b->again=now;b->n=0;return;}
   if(b->st==1){ // the 3DS's poll() can report a hang-up while it is still connecting, so only the greeting itself decides
     if(now-b->again<.1f)return;b->again=now;struct pollfd p={b->s,POLLOUT,0};poll(&p,1,0);b->fl=p.revents;{
-      uint8_t o[48]={0x10,0,0,4,'M','Q','T','T',4,2,0,60,0,0};uint8_t r[8];plat_random(r,8);int k=14;o[k++]='f';o[k++]='z';for(int i=0;i<8;i++){static const char*X="0123456789abcdef";o[k++]=X[r[i]>>4];o[k++]=X[r[i]&15];}o[13]=k-14;o[1]=k-2;b->nt=0;errno=0;int w=send(b->s,o,k,0),e=errno;if(w==k){b->st=2;b->t=now;b->zero=0;return;}
+      uint8_t o[96]={0x10,0,0,4,'M','Q','T','T',4,2,0,60,0,0};uint8_t r[8];plat_random(r,8);int k=14;o[k++]='f';o[k++]='z';for(int i=0;i<8;i++){static const char*X="0123456789abcdef";o[k++]=X[r[i]>>4];o[k++]=X[r[i]&15];}o[13]=k-14;if(net_mode==NET_HOST){char t[48];int tl=ltopic(t);o[9]=0x26;o[k++]=0;o[k++]=tl;memcpy(o+k,t,tl);k+=tl;o[k++]=0;o[k++]=0;} /* the broker itself takes a public room off the list when the line to its host breaks */ o[1]=k-2;b->nt=0;errno=0;int w=send(b->s,o,k,0),e=errno;if(w==k){b->st=2;b->t=now;b->zero=0;return;}
       if(w<0&&(e==ENOTCONN||e==EAGAIN||e==EWOULDBLOCK||e==EINPROGRESS||e==EALREADY)&&now-b->t<8)return;
       int q=0;socklen_t l=sizeof q;if(!getsockopt(b->s,SOL_SOCKET,SO_ERROR,&q,&l)&&q)e=q;b->err=e?e:-1;bdrop(b);}return;}
   if(b->st==2&&now-b->t>8){b->err=-2;bdrop(b);return;}
   if(b->st==3&&now-b->ping>25){static const uint8_t p[2]={0xC0,0};b->ping=now;bsend(b,p,2);if(b->s<0)return;}
   bflush(b);if(b->s<0)return;int r=recv(b->s,b->rx+b->n,b->n>4096?sizeof b->rx-b->n:4000,0); /* small reads: the 3DS handles 8 KB and more in another way */ int e=errno;if(r<0&&e!=EAGAIN&&e!=EWOULDBLOCK){b->err=e;bdrop(b);return;}if(r)b->zero=0;else if(++b->zero>30){b->err=-3;bdrop(b);return;} /* one empty answer may be a hiccup, thirty in a row mean closed */ if(r>0)b->n+=r;
   while(b->n>=2){int l=b->rx[1]&127,h=2;if(b->rx[1]&128){if(b->n<3)break;l|=(b->rx[2]&127)<<7;h=3;if(b->rx[2]&128){bdrop(b);return;}}if(h+l>(int)sizeof b->rx){bdrop(b);return;}if(b->n<h+l)break;uint8_t*p=b->rx+h;int ty=b->rx[0]>>4;
-    if(ty==2){if(l<2||p[1]){bdrop(b);return;}char t[48];int tl=topic(t,net_mode==NET_HOST?0:myid);uint8_t o[64]={0x82,(uint8_t)(tl+5),0,1,0,(uint8_t)tl};memcpy(o+6,t,tl);o[6+tl]=0;bsend(b,o,7+tl);if(b->s<0)return;b->ping=now;}
+    if(ty==2){if(l<2||p[1]){bdrop(b);return;}char t[48];int tl=net_mode==NET_FIND?sprintf(t,LTOPIC "+"):topic(t,net_mode==NET_HOST?0:myid);uint8_t o[64]={0x82,(uint8_t)(tl+5),0,1,0,(uint8_t)tl};memcpy(o+6,t,tl);o[6+tl]=0;bsend(b,o,7+tl);if(b->s<0)return;b->ping=now;}
     if(ty==9){b->st=3;b->err=0;}
-    if(ty==3&&l>2){int tl=p[0]<<8|p[1];if(2+tl<l)arrive(p+2+tl,l-2-tl,b-br+1);if(us<0)return;if(b->s<0)return;}
+    if(ty==3&&l>2){int tl=p[0]<<8|p[1];if(net_mode==NET_FIND){if(2+tl<=l)roomin((char*)p+2,tl,p+2+tl,l-2-tl,b->rx[0]&1);}else if(2+tl<l)arrive(p+2+tl,l-2-tl,b-br+1);if(us<0)return;if(b->s<0)return;}
     memmove(b->rx,b->rx+h+l,b->n-h-l);b->n-=h+l;}}
 // one line for each relay, for the room screen: which step failed and with which error
 bool net_diag(int i,char*o,int n){if(i>=NB||!br[i].host[0]||net_state<=NS_START)return false;Broker*b=&br[i];static const char*S[4]={"start","connect","greeting","line"};
@@ -106,11 +108,23 @@ static Peer pe[NPEER];
 typedef struct{uint8_t type,b8,w,x;int8_t a,b;V3 p,q;}NEv;static NEv evs[256];static uint32_t evHead;
 static int mid,rosVer;static uint32_t pseq;static bool playing;
 static Addr srv;static bool joined;static float lastRx,sendT,punchT,snapT;static char names[8][12];static int nnames;
-static void clean(Look*l){l->name[11]=0;for(char*c=l->name;*c;c++)if(*c<32||*c>126)*c='?';if(!l->name[0])strcpy(l->name,"Friend");}
+static void clean(Look*l){clean_look(l);}
 static void wcmd(Buf*b,const Cmd*c){w8(b,c->dt);w8(b,c->want);w8(b,c->buy);w8(b,c->buttons);w8(b,c->mx);w8(b,c->mz);w16(b,c->yaw);w16(b,c->pitch);}
 static Input cin(const Cmd*c){Input in;in.mx=c->mx/100.f;in.mz=c->mz/100.f;in.yaw=c->yaw/A16;in.pitch=c->pitch/A16;in.buttons=c->buttons;in.want=c->want==255?-1:c->want;return in;}
 static void fail(const char*why){net_close(why);net_state=NS_FAIL;}
-void net_close(const char*why){if(us>=0){Buf b=pk('Q');for(int k=0;k<3;k++){if(net_mode==NET_HOST){for(int i=0;i<NPEER;i++)if(pe[i].on)out(&b,&pe[i].a);}else if(joined)out(&b,&srv);}
+// ---- open rooms: only when the host switches it on. The code, the map and the host's name then lie open at the brokers; docs/index.html and "Find a room" show them. Addresses are never in there
+Room net_rooms[NROOM];int net_nrooms;static char lobwas[80];static float lobt;static int lobr;
+static void lobsend(const char*m){char t[48];uint8_t o[140];int tl=ltopic(t),n=strlen(m),k=0;o[k++]=0x31;o[k++]=2+tl+n;o[k++]=0;o[k++]=tl;memcpy(o+k,t,tl);k+=tl;memcpy(o+k,m,n);k+=n;for(int i=0;i<NB;i++)if(br[i].st==3)bsend(&br[i],o,k);}
+static void lobby(void){char m[80]="";int r=0,n=1,far=0,max=net_setup.per*2;for(int i=0;i<NB;i++)r|=(br[i].st==3)<<i;for(int i=0;i<NPEER;i++)if(pe[i].on){n++;far+=far_(&pe[i].a);}if(max>n-far+NET_FAR)max=n-far+NET_FAR;
+  if(net_public&&(net_state==NS_LOBBY||playing)&&n<max)snprintf(m,sizeof m,"1|%d|%s|%d|%d|%d|%d|%d|%d|%.10s",VERSION,net_code,net_setup.map%3,net_setup.split&1,net_setup.per,n,max,playing,myLook.name);
+  if(!strcmp(m,lobwas)&&(!*m||(r==lobr&&now>=lobt&&now-lobt<20)))return;strcpy(lobwas,m);lobt=now;lobr=r;lobsend(m);}
+static void roomin(const char*t,int tl,const uint8_t*m,int n,bool kept){char s[100];uint32_t id=0;int a=strlen(LTOPIC);if(tl!=a+8||n>90||memcmp(t,LTOPIC,a))return;for(int i=a;i<tl;i++){int c=t[i],v=c>='0'&&c<='9'?c-'0':c>='a'&&c<='f'?c-'a'+10:-1;if(v<0)return;id=id<<4|v;}
+  int k=0;while(k<net_nrooms&&net_rooms[k].id!=id)k++;if(!n){if(k<net_nrooms){memmove(net_rooms+k,net_rooms+k+1,(net_nrooms-k-1)*sizeof(Room));net_nrooms--;}return;}
+  memcpy(s,m,n);s[n]=0;Room r;memset(&r,0,sizeof r);int v=0,at=0;if(sscanf(s,"%d|%d|%6[A-Z2-9]|%d|%d|%d|%d|%d|%d|%n",&v,&r.ver,r.code,&r.map,&r.split,&r.per,&r.n,&r.max,&r.game,&at)<9||!at||v!=1||strlen(r.code)!=6)return;
+  if(r.map<0||r.map>2||r.per<1||r.per>5||r.n<1||r.n>8||r.max<r.n||r.max>8)return;snprintf(r.name,11,"%.10s",s+at);for(char*c=r.name;*c;c++)if(*c<32||*c>126)*c='?';if(!r.name[0])strcpy(r.name,"A PAL");
+  r.id=id;r.at=now;if(k<net_nrooms){if(kept)r.at=net_rooms[k].at;}else{if(k==NROOM)return;net_nrooms++;if(kept)r.at-=15;} /* a kept message says nothing about when: it counts for one round, then the host must be heard again */ net_rooms[k]=r;}
+static void roomrun(void){for(int i=0;i<net_nrooms;i++)if(now-net_rooms[i].at>50){memmove(net_rooms+i,net_rooms+i+1,(net_nrooms-i-1)*sizeof(Room));net_nrooms--;i--;}}
+void net_close(const char*why){if(net_mode==NET_HOST&&lobwas[0])lobsend("");lobwas[0]=0;net_public=false;if(us>=0){Buf b=pk('Q');for(int k=0;k<3;k++){if(net_mode==NET_HOST){for(int i=0;i<NPEER;i++)if(pe[i].on)out(&b,&pe[i].a);}else if(joined)out(&b,&srv);}
 #ifdef NETSIM
     now+=9;simpump();
 #endif
@@ -123,6 +137,7 @@ int net_far(void){if(net_mode==NET_GUEST)return joined?far_(&srv)?srv.sin_zero[0
 static void begin(int mode,const Look*me,const uint8_t*paint){net_close(0);net_mode=mode;net_state=NS_START;stateT=now;myLook=*me;memcpy(myPaint,paint,W_POPPER);plat_random((uint8_t*)&myid,4);myid|=1;resolving=-1;pseq=0;mid=0;nnames=0;sendT=punchT=snapT=0;}
 static void setcode(void){uint8_t b[40]="fizzkeg room ";memcpy(b+13,net_code,6);net_sha(b,19,K);for(int i=0;i<20000;i++)net_sha(K,32,K);uint8_t h[32];derive("udp",h);memcpy(tag,h,4);} // slow on purpose, so that codes are hard to guess in bulk
 static const char*AB="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+void net_find(void){Look l;memset(&l,0,sizeof l);uint8_t p[W_POPPER]={0};net_nrooms=0;begin(NET_FIND,&l,p);}
 void net_host(const Look*me,const uint8_t*paint){begin(NET_HOST,me,paint);uint8_t r[6];plat_random(r,6);for(int i=0;i<6;i++)net_code[i]=AB[r[i]&31];net_code[6]=0;}
 void net_join(const char*code,const Look*me,const uint8_t*paint){begin(NET_GUEST,me,paint);int n=0;for(;*code&&n<6;code++){char c=*code;if(c>='a'&&c<='z')c-=32;if(c=='O'||c=='0')c='Q';if(c=='I'||c=='1')c='L';if(strchr(AB,c))net_code[n++]=c;}net_code[n]=0;if(n<6)fail("A room code has 6 letters and numbers.");}
 static bool opensock(void){if(!plat_net(true)){fail("Turn on Wi-Fi on this 3DS first.");return false;}us=socket(AF_INET,SOCK_DGRAM,0);if(us<0){fail("The network didn't start. Try again.");return false;}nonblock(us);
@@ -212,7 +227,7 @@ static void guestin(Buf*b,int ty,const Addr*from){
   if(!joined){if(ty=='F'&&r32(b)==myid&&!b->bad){fail("That match is full.");return;}if(ty=='W'&&r32(b)==myid&&!b->bad){joined=true;srv=*from;lastRx=now;net_state=NS_LOBBY;haveCG=false;lastMid=-1;for(int i=0;i<NB;i++)if(i+1!=(far_(from)?from->sin_zero[0]:0)){if(br[i].s>=0)close(br[i].s);br[i].s=-1;br[i].st=0;br[i].ip=0;}}return;}
   if(!same(from,&srv))return;lastRx=now;if(ty=='Q'){fail("The host closed the match.");return;}
   if(ty=='L'){uint32_t s=r32(b);if((int32_t)(s-pseq)<=0)return;int n=r8(b);if(n>8)return;char nm[8][12];rn(b,nm,n*12);NetSetup ns;rn(b,&ns,sizeof ns);if(b->bad)return;pseq=s;for(int i=0;i<n;i++)nm[i][11]=0;memcpy(names,nm,sizeof nm);nnames=n;net_setup=ns;net_state=NS_LOBBY;}
-  if(ty=='R'){r32(b);int m=r8(b),v=r8(b),n=r8(b);if(m!=lastMid||n>MAXP)return;Look l[MAXP];rn(b,l,n*sizeof(Look));if(b->bad)return;for(int i=0;i<n;i++)clean(&l[i]);memcpy(roster,l,sizeof l);rosN=n;cros=v;rosNew=true;}
+  if(ty=='R'){r32(b);int m=r8(b),v=r8(b),n=r8(b);if(m!=lastMid||n>MAXP)return;Look l[MAXP];rn(b,l,n*sizeof(Look));if(b->bad)return;for(int i=0;i<n;i++){int k=l[i].kind;clean(&l[i]);l[i].kind=k<NKIND?k:0;}memcpy(roster,l,sizeof l);rosN=n;cros=v;rosNew=true;}
   if(ty=='S'){snapin(b);if(haveCG)net_state=NS_GAME;}}
 static void guestrun(void){
   if(!joined){if(now-punchT>.2f){punchT=now;Buf j=pk('J');w8(&j,VERSION);w32(&j,myid);wn(&j,&myLook,sizeof(Look));wn(&j,myPaint,W_POPPER);static int c;c++;if(c%4==0&&net_meeting()){Addr a=mkaddr(1,0);out(&j,&a);}
@@ -263,10 +278,10 @@ void net_poll(float dt){now+=dt;
 #endif
   if(!net_mode||net_state==NS_FAIL)return;
   if(net_state==NS_START){ // one slow thing per frame, so the screen can say what is going on
-    if(resolving==-1){resolving=0;return;}if(resolving==0){if(!opensock())return;setcode();servers();resolving=1;return;}
+    if(resolving==-1){resolving=0;return;}if(resolving==0){if(!opensock())return;if(net_mode!=NET_FIND)setcode();servers();resolving=1;return;}
     int i=resolving-1;if(i<NB&&br[i].host[0])br[i].ip=lookup(br[i].host);resolving++;if(resolving>NB){net_state=net_mode==NET_HOST?NS_LOBBY:NS_WAIT;stateT=now;}return;}
   static float retry;static int which;if(now<retry)retry=0;if(!playing&&!joined&&!net_meeting()&&now-retry>5){retry=now;which=(which+1)%NB;if(br[which].host[0]&&!br[which].ip)br[which].ip=lookup(br[which].host);}
-  for(int i=0;i<NB&&us>=0;i++)brun(&br[i]);if(us<0)return;
+  for(int i=0;i<NB&&us>=0;i++)brun(&br[i]);if(us<0)return;if(net_mode==NET_FIND){roomrun();return;}if(net_mode==NET_HOST)lobby();
   for(int k=0;k<200&&us>=0;k++){Buf b;Addr a;socklen_t l=sizeof a;int n=recvfrom(us,b.b,sizeof b.b,0,(struct sockaddr*)&a,&l);if(n<=0)break;b.n=n;b.r=0;b.bad=false;if(!a.sin_port||(lanip&&((a.sin_addr.s_addr^lanip)&0xffff)))continue; // only the home network may talk to us directly
     if(n<5||memcmp(b.b,tag,4))continue;b.r=5;if(net_mode==NET_HOST)hostin(&b,b.b[4],&a);else guestin(&b,b.b[4],&a);}
   if(us<0)return;if(net_mode==NET_HOST)hostrun();else guestrun();}

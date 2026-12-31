@@ -6,6 +6,7 @@ typedef struct { float m[4][4]; } M4;             // rows, column vectors
 enum { F_BLEND=1, F_NOWRITE=2, F_NOTEST=4, F_ADD=8, F_CULL=16 };
 int  gfx_tex(const char*name,bool mip);
 int  gfx_vbuf(const Vtx*v,int n);
+int  gfx_vfile(const char*name,void**head); // models packed by tools/merge.py; head: the number of models, triangles and where each one starts
 void gfx_draw(int vb,int first,int n,int tex,const M4*model,const float*tint,float du,float dv,int flags);
 void gfx_dyn(const Vtx*v,int n,int tex,const float*tint,int flags);   // world space, or pixels in 2D
 void gfx_camera(const M4*view,float fovy);

@@ -1,0 +1,44 @@
+[pal.start]
+Stay together. Or don't. I'm not your boss.
+Who bought grenades? Nobody? Great.
+I'll take the front. You take the credit.
+Cover me. I have a plan. Half a plan.
+Quiet feet, everyone.
+My helmet itches. Good sign.
+Two pads, one bomb. How hard can it be?
+If I go down, keep my rifle warm.
+Last one back buys lunch.
+Remember: crates are friends.
+[pal.good]
+Got one!
+One down!
+Clean shot!
+That one's on me.
+Next!
+Didn't even spill my coffee.
+Right between the eyebrows.
+Clear on my side!
+[pal.bad]
+I'm out! Watch that corner!
+Who shot me? Be honest.
+That crate was not cover.
+Tell my chicken I said hi.
+Avenge me! Politely.
+I peeked. I know. I know.
+[pal.idle]
+Did you hear steps? Those were mine.
+I trust that chicken more than you.
+Reloading. Mostly for the sound.
+Check your corners. Then mine.
+Somebody watch the other pad.
+I paid full price for this vest.
+[pal.win]
+Round's ours!
+Good work, everybody!
+That's how it's done!
+Caps for everyone!
+[pal.lose]
+Shake it off. Next one.
+We'll get them next round.
+I blame the chicken.
+New plan: the old plan, but better.
