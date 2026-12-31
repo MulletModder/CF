@@ -1,4 +1,4 @@
-COUNTER FORCE v0.5.1 - a round-based team shooter for the Nintendo 3DS
+COUNTER FORCE v0.6 - a round-based team shooter for the Nintendo 3DS
 
 INSTALL (pick one)
 - Fizzkeg.cia: copy it to the SD card, open FBI, choose the file, then "Install CIA".
@@ -10,11 +10,21 @@ Insurgents carry one bomb. Plant it on pad 1 or pad 2 and guard it until it goes
 Infidels stop them, or defuse it in time. Win rounds to earn caps, and spend caps on gear.
 Bots fill both teams. First to 7 rounds wins, and the sides switch after 6 rounds.
 
+THE MAPS
+Mesa    the warehouse yard under a hot sun. Pad 1 and pad 2 lie at two corners.
+Aurora  the BOREALIS, a rebuilt icebreaker that lies on land in the Arctic. Pad 1 is on the helicopter deck, pad 2 in
+        the cargo hold below. Ways in: ramps on both sides, the snowdrift, the stern door and two holes in the hull.
+Pick the map before a match, or choose Surprise.
+
 PLAY ONLINE (no PC needed: up to 4 players over the internet, up to 8 on the same Wi-Fi)
 Every player needs their own 3DS, Wi-Fi and the same version of the game.
 1. One player picks "Play online", then "Host a match". A six-character room code appears.
 2. Tell your friends the code. They pick "Play online", then "Join with a code", and type it in.
 3. The host picks the sides, bots, team size and length, then START.
+Every player needs the same version: v0.6 plays only with v0.6.
+"Find a room" lists rooms that anybody may join. Yours is only in there if you press Y in your room. That is off for
+every new room. The list then shows your PAL's name, the map and the code to everybody, never an internet address.
+The same list is on the web: https://mulletmodder.github.io/CF/
 Friends can also join while a match is running. Bots fill the empty places and take over for anyone who leaves.
 The match runs on the host's 3DS, so it ends when the host leaves. Pausing does not stop an online match.
 Players never get each other's internet address. Over the internet everything goes through a free public relay
@@ -34,19 +44,30 @@ Y            reload                  D-pad left   reload
 ZL           crouch                  D-pad down   crouch on/off
 ZR           throwables              touch screen throwables and shop
 SELECT       shop                    START        pause
+D-pad up     knife or wrench         D-pad right  the same, when you have only one gun
 Everyone on your team wears a bandana in their own color and has the same color on the map.
 Insurgents always see the bomb on the map. Infidels see it once it is planted.
 You can also drag on the map to look around. Options has look speed, tilt to aim and aim help.
 
-YOUR PAL (Personal Artillery Loser)
-Pick "Your PAL" on the title screen. L and R switch between the Face, Hair and Gear pages, or tap them.
-Up and down pick a line, left and right change it. The grid beside your PAL shows every choice: press A to
-move around in it, then A again when you are done. "Surprise me" rolls twelve looks to pick from.
-Height moves your head and your view, so a short PAL sees less and a tall one is easier to spot.
+YOUR PALS (Personal Artillery Losers)
+You can have six. "Your PALs" is where you make them, dress them and choose who plays.
+- Change face and hair: L and R switch the pages. Up and down pick a line, left and right change it. The grid shows
+  every choice: press A to move around in it, then A again when you are done. "Surprise me" rolls twelve looks.
+- Wardrobe: seven sets of clothes. "In matches" chooses one of them, or the combat uniform.
+- What my PAL says: pick a line for each moment, or write your own.
+- PAL code: a line of letters that brings a PAL to another 3DS. Codes from PAL Sports work here, and the other way round.
+Height moves your head and your view, so a short PAL sees less and a tall one is easier to spot. Clothes change nothing.
+Your team wears its bandanas over any clothes, and rivals wear a scarf in their team's color. If you would rather see
+plain uniforms on the others: Options, "The others wear".
+Now and then special PALs turn up among the bots. Options also has how much PALs say, and their voices.
 
-GUN SKINS AND CRATES
-Win a match to earn a crate, then open it in "Gun skins" with X. A crate never holds a skin you already have.
-There are 20: 3 rare, 7 camos and 10 wraps. A skin works on every gun, and L and R change the gun.
+CRATES
+Every match you win gives a skin crate. Every 5th win also gives a hat crate, and every 10th win a suit crate.
+Open them in "Crates". You never get the same thing twice, and nothing costs money.
+- 20 gun skins: 3 rare, 7 camos and 10 wraps. A skin works on every gun and on the knives.
+- 8 knives, which hide in skin crates. You find one in the tenth skin crate at the latest.
+  A knife replaces your wrench and hits just as hard. Choose it with Y in "Gun skins and knives", on the first page.
+- 17 hats and 18 whole suits for your PALs.
 
 BOTS
 The attackers gather outside the pad, one of them watches the other way, and then they go in together from two sides.

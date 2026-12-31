@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Counter Force open rooms</title>
+<meta name="description" content="Room codes of Counter Force players who are waiting for others, live.">
+<link rel="icon" href="site/icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1d1f22;--board:#222326;--row:#34363b;--sun:#ffcc50;--hot:#e89638}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:light;background:#eceded;color:var(--ink);font:17px/1.5 Rubik,"Trebuchet MS",sans-serif;overflow-x:clip}
+.in{max-width:1120px;margin:auto;padding-inline:max(16px,4vw)}
+header{background:radial-gradient(90% 130% at 50% 30%,#f4f4f4,#a2a4a7)}
+header .in{padding-block:28px 26px;text-align:center}
+#logo{display:block;width:100%;height:auto;max-width:620px;margin:0 auto 14px}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.1;font-weight:800;margin:0 0 6px;text-wrap:balance}
+header p{margin:0 auto;font-size:18px;max-width:52ch}
+main{background:var(--board);color:#fff;padding-block:28px 44px}
+#bar{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between;margin-bottom:16px}
+#count{font-size:22px;font-weight:700;margin:0}
+#live{display:flex;align-items:center;gap:8px;color:#d3d6da;font-size:15px}
+#live::before{content:"";width:11px;height:11px;border-radius:50%;background:#ffab45}
+#live.on::before{background:#5fe37c}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.room{display:grid;grid-template-columns:auto 1fr auto;gap:6px 28px;align-items:center;background:var(--row);border-radius:4px;padding:16px 20px}
+.code{font-size:clamp(34px,5vw,46px);line-height:1;font-weight:800;color:var(--sun);letter-spacing:.04em;white-space:nowrap}
+.room b{display:block;font-size:21px;font-weight:700}
+.room span{color:#d9dce0}
+.old{color:#ffcf9e!important;display:block}
+button{font:inherit;font-weight:700;min-height:46px;padding:8px 20px;border:0;border-radius:4px;background:var(--hot);color:#1d1402;cursor:pointer}
+button:hover{background:#f5ab55}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+section :focus-visible{outline-color:#9a5200}
+#none{background:var(--row);border-radius:4px;padding:36px 24px;text-align:center}
+#none b{display:block;font-size:24px;margin-bottom:6px}
+#none p{margin:0 auto;max-width:52ch;color:#d9dce0}
+#map{display:block;width:100%;height:clamp(180px,34vw,400px);object-fit:cover}
+section .in{display:grid;grid-template-columns:1fr 1fr auto;gap:36px;padding-block:44px}
+h2{font-size:24px;line-height:1.2;margin:0 0 10px}
+ol{margin:0;padding-left:1.3em}li+li{margin-top:6px}
+.note{margin:14px 0 0;font-size:15px;color:#4c5056}
+#get{text-align:center}#get img{width:170px;height:auto;display:block;margin:auto;image-rendering:pixelated}
+a{color:#8a4600;font-weight:500}
+@media(max-width:860px){section .in{grid-template-columns:1fr;gap:30px}#get{text-align:left}#get img{margin:0}}
+@media(max-width:560px){.room{grid-template-columns:1fr auto}.what{grid-row:2;grid-column:1/-1}}
+</style>
+<header><div class="in"><img id="logo" src="site/logo.png" width="1200" height="263" alt="Counter Force"><h1>Open rooms, ready to play</h1><p>Players who host a match on their 3DS can show it here. Type a code into your game to join them.</p></div></header>
+<main><div class="in">
+<div id="bar"><p id="count" aria-live="polite">Looking for rooms</p><div id="live">Connecting</div></div>
+<ul id="rooms"></ul>
+<div id="none" hidden><b id="nt"></b><p id="np"></p></div>
+</div></main>
+<img id="map" src="site/aurora.jpg" width="1600" height="700" alt="The map Aurora: a red icebreaker called BOREALIS stranded on the ice, with a wooden ramp up to its deck">
+<section><div class="in">
+<div><h2>Join a room</h2><ol><li>Pick a code above.</li><li>On your 3DS, open Play online and choose Join with a code.</li><li>Type the code in.</li></ol><p class="note">The game has this list too: Play online, then Find a room.</p></div>
+<div><h2>Show your own room</h2><ol><li>In Play online, choose Host a match.</li><li>Press Y to turn on “Show in the room list”.</li><li>Start the match when your friends are in. Others can still join while it runs.</li></ol><p class="note">It's off until you turn it on, for every new room. This page then shows your PAL's name, the map and the code, and anyone can join. Your internet address is never shown.</p></div>
+<div id="get"><h2>Get Counter Force</h2><img src="install-qr.png" width="720" height="920" alt="QR code that installs Counter Force through FBI"><p class="note">Scan with FBI, or see <a href="https://github.com/MulletModder/CF">GitHub</a>.</p></div>
+</div></section>
+<script>
+{
+// The rooms lie at the same public MQTT brokers that the game uses (src/net.c, lobby). This page only reads them.
+const VERSION=5,HOSTS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'],TOPIC='counterforcelobby/1/';
+const MAPS=['Mesa','Aurora','Surprise map'];
+const $=i=>document.getElementById(i),enc=new TextEncoder,dec=new TextDecoder('latin1'),rooms=new Map(),up=new Set();let ready=false;
+const el=(t,c,s)=>{const e=document.createElement(t);if(c)e.className=c;e.textContent=s;return e;};
+const parse=s=>{const p=s.split('|');if(p.length<10||p[0]!=='1'||!/^[A-Z2-9]{6}$/.test(p[2]))return null;const[m,,per,n,max,on]=p.slice(3,9).map(Number);if(!MAPS[m]||!(per>=1&&per<=5)||!(n>=1&&n<=max&&max<=8))return null;return{v:+p[1],code:p[2],game:MAPS[m],len:per+' on '+per+', '+n+' of '+max+' players'+(on?', in a match':''),name:p.slice(9).join('|').replace(/[^ -~]/g,'').slice(0,10).trim()||'A PAL'};};
+const show=()=>{const now=Date.now(),L=[...rooms.values()].filter(r=>now-r.at<50000).sort((a,b)=>a.first-b.first),k=JSON.stringify([L.map(r=>[r.id,r.code,r.game,r.len,r.name]),up.size>0,ready]);
+  $('live').className=up.size?'on':'';$('live').textContent=up.size?'Live, updates by itself':ready?'Offline, trying again':'Connecting';if(show.k===k)return;show.k=k;
+  $('count').textContent=L.length?L.length+(L.length>1?' open rooms':' open room'):up.size&&ready?'No open rooms':ready?'No connection':'Looking for rooms';
+  $('rooms').replaceChildren(...L.map(r=>{const li=el('li','room',''),d=el('div','what',''),b=el('button','','Copy');d.append(el('b','',r.game),el('span','',[r.len,'hosted by '+r.name].filter(Boolean).join(', ')));if(r.v!==VERSION)d.append(el('span','old','Needs '+(r.v>VERSION?'a newer':'an older')+' version of the game'));
+    b.setAttribute('aria-label','Copy code '+r.code);b.onclick=async()=>{try{await navigator.clipboard.writeText(r.code);b.textContent='Copied';}catch{b.textContent=r.code;}setTimeout(()=>b.textContent='Copy',1500);};li.append(el('div','code',r.code.slice(0,3)+' '+r.code.slice(3)),d,b);return li;}));
+  $('none').hidden=!!L.length||!ready;$('nt').textContent=up.size?'Nobody is waiting right now':'The room list can’t be reached';$('np').textContent=up.size?'Open a room yourself and press Y to show it here. This page updates by itself, so you can leave it open.':'Check your internet connection. This page keeps trying.';};
+const link=(url,i)=>{const w=new WebSocket(url,'mqtt');w.binaryType='arraybuffer';let b=new Uint8Array(0),ping,dead=setTimeout(()=>w.close(),12000);
+  const send=(t,...x)=>{const n=x.reduce((a,q)=>a+q.length,0),o=new Uint8Array(2+n);o[0]=t;o[1]=n;let p=2;for(const q of x){o.set(q,p);p+=q.length;}w.send(o);};
+  const text=s=>{const q=enc.encode(s);return[[q.length>>8,q.length&255],q];};
+  w.onopen=()=>send(0x10,[0,4,77,81,84,84,4,2,0,60],...text('cf'+Array.from(crypto.getRandomValues(new Uint8Array(8)),x=>x.toString(16).padStart(2,'0')).join('')));
+  w.onmessage=e=>{const c=new Uint8Array(e.data),j=new Uint8Array(b.length+c.length);j.set(b);j.set(c,b.length);b=j;
+    for(;;){let l=0,h=1,k=0,q=128;while(q&128){if(h>=b.length||k>21)return;q=b[h++];l|=(q&127)<<k;k+=7;}if(b.length<h+l)return;const t=b[0],p=b.slice(h,h+l);b=b.slice(h+l);
+      if(t>>4===2){if(p[1])return w.close();send(0x82,[0,1],...text(TOPIC+'+'),[0]);ping=setInterval(()=>send(0xC0),30000);}
+      if(t>>4===9){clearTimeout(dead);up.add(i);setTimeout(()=>{ready=true;show();},1500);show();}
+      if(t>>4===3){const n=p[0]<<8|p[1],id=dec.decode(p.slice(2,2+n)).slice(TOPIC.length),m=dec.decode(p.slice(2+n));if(!/^[0-9a-f]{8}$/.test(id))continue;
+        if(!m)rooms.delete(id);else{const r=parse(m);if(!r)continue;const o=rooms.get(id);if(!o&&rooms.size>300)continue;/* a kept message says nothing about when: it counts for one round, then the host must be heard again */rooms.set(id,{...r,id,at:t&1&&o?o.at:Date.now()-(t&1?15000:0),first:o?o.first:Date.now()});}show();}}};
+  w.onclose=()=>{clearInterval(ping);clearTimeout(dead);up.delete(i);ready=true;show();setTimeout(()=>link(url,i),8000);};};
+HOSTS.forEach(link);setInterval(show,2000);show();
+}
+</script>
+</html>

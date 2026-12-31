@@ -12,10 +12,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Bot matches
-        run: mkdir -p build && gcc -O2 -w host/sim.c src/game.c -lm -o build/sim && build/sim
+        run: mkdir -p build && gcc -O2 -w host/sim.c src/game.c src/look.c -lm -o build/sim && build/sim 0 6 && build/sim 1 6
       - name: Online match with 3 guests and a bad connection
         run: |
-          gcc -O2 -g -w -DNETSIM -fsanitize=address,undefined host/host.c src/app.c src/game.c src/net.c -lm -o build/host
+          gcc -O2 -g -w -DNETSIM -fsanitize=address,undefined host/host.c src/app.c src/game.c src/net.c src/look.c -lm -o build/host
           sh host/net/local.sh 3 40 50 2 | tee online.txt
           # the two logs are sampled a moment apart, so a death can land in between: up to 1 in 100 may differ
           test "$(awk '/alive differs/{for(i=1;i<NF;i++)if($i=="differs"&&$(i+1)*100<=$(i+3)&&$(i+3)>300)n++}END{print n+0}' online.txt)" = 3

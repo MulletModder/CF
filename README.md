@@ -4,12 +4,16 @@
 
 A free round-based team shooter for the Nintendo 3DS. One team plants the bomb, the other stops it: 5 on 5, with bots or with friends online. You play as a PAL, a Personal Artillery Loser, that you make yourself.
 
+See who is waiting for a match: [open rooms](https://mulletmodder.github.io/CF/)
+
 <p align="center"><img src="docs/bandanas.png" width="640" alt="Five PALs with yellow, blue, green, purple and white bandanas"></p>
 
 - Bots that split up, guard, regroup and cover each other
 - Online play with a room code, without showing anyone's IP address
-- A PAL maker with faces, hair, hats, glasses, masks and heights
-- 20 gun skins from crates that you win by playing. No real money
+- Two maps: Mesa, a sunny warehouse yard, and Aurora, an old icebreaker stranded in the Arctic
+- A list of open rooms, in the game and on the web, for hosts who switch it on
+- Six PALs of your own, with faces, hair, hats, clothes, things to say and codes to share. PAL codes work in PAL Sports too
+- Crates for the matches you win: 20 gun skins, 8 knives, 17 hats and 18 suits. No real money
 - A bandana color for every player on your team, with the same color on the map
 - Chickens
 
@@ -52,7 +56,7 @@ One 3DS hosts and runs the match; the others send their buttons and get the resu
 ## Build it yourself
 
     mkdir -p build; docker run --rm -v $PWD:/g devkitpro/devkitarm bash /g/ctr/build.sh
-    B=bannertool M=makerom VER=81 sh cia/make_cia.sh
+    B=bannertool M=makerom VER=96 sh cia/make_cia.sh
 
 The second line needs [makerom](https://github.com/3DSGuy/Project_CTR) and [bannertool](https://github.com/carstene1ns/3ds-bannertool). [build.yml](.github/workflows/build.yml) shows how to build both.
 
@@ -66,9 +70,10 @@ Assets, only after changing the scripts:
 ## Tests on a PC (Linux)
 
     mkdir -p build
-    gcc -O2 host/sim.c src/game.c -lm -o build/sim && build/sim
-    gcc -O2 -g -w -DNETSIM -fsanitize=address,undefined host/host.c src/app.c src/game.c src/net.c -lm -o build/host
+    gcc -O2 host/sim.c src/game.c src/look.c -lm -o build/sim && build/sim 0 6 && build/sim 1 6   # Mesa, Aurora
+    gcc -O2 -g -w -DNETSIM -fsanitize=address,undefined host/host.c src/app.c src/game.c src/net.c src/look.c -lm -o build/host
     build/host                                  # scripted match with pictures in build/
+    build/host p A =setup                       # press buttons, take pictures (see script() in host/host.c)
     sh host/net/local.sh 3 40 50 2              # 3 guests, 40 seconds, 50 ms late, 2% lost
     sudo bash host/net/routers.sh 42 cone cone  # through two pretend home routers
 
