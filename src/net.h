@@ -4,7 +4,6 @@
 enum { NET_OFF, NET_HOST, NET_GUEST, NET_FIND };   // NET_FIND: only reading the list of open rooms
 enum { NS_IDLE, NS_START, NS_WAIT, NS_LOBBY, NS_GAME, NS_FAIL };   // NS_WAIT: a guest looking for the host
 #define NPEER 7
-#define NET_FAR 3   // guests that can come in over the internet; the rest of the seats are for the same Wi-Fi
 typedef struct { uint8_t split,skill,per,first,map; } NetSetup;
 extern bool net_public; // the room shows up in the public list; off for every new room
 extern int net_mode,net_state; extern char net_code[8],net_msg[96]; extern NetSetup net_setup;
@@ -12,7 +11,7 @@ void net_host(const Look*me,const uint8_t*paint);
 void net_join(const char*code,const Look*me,const uint8_t*paint);
 typedef struct { uint32_t id; char code[8],name[12]; int ver,map,split,per,n,max,game; float at; } Room;
 #define NROOM 40
-#define NET_VERSION 5
+#define NET_VERSION 6
 extern Room net_rooms[NROOM]; extern int net_nrooms;
 void net_find(void);                            // fills net_rooms until net_close
 void net_close(const char*why);

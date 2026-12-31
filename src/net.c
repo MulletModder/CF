@@ -67,8 +67,9 @@ static Broker br[NB];static int resolving;static uint32_t lanip;static int lanpo
 static void servers(void){static const char*B[NB]={"broker.emqx.io","test.mosquitto.org","broker.hivemq.com"};for(int i=0;i<NB;i++){memset(&br[i],0,sizeof br[i]);br[i].s=-1;strcpy(br[i].host,B[i]);br[i].port=1883;}
   FILE*f=plat_netfile()?fopen(plat_netfile(),"r"):0;if(f){char l[128],k[16],h[64];int p,nb=0;while(fgets(l,128,f))if(sscanf(l,"%15s %63s %d",k,h,&p)==3&&!strcmp(k,"broker")&&nb<NB){if(!nb)for(int i=1;i<NB;i++)br[i].host[0]=0;strcpy(br[nb].host,h);br[nb++].port=p;}fclose(f);}}
 static uint32_t lookup(const char*h){struct in_addr a;if(inet_aton(h,&a))return a.s_addr;struct addrinfo hi,*r=0;memset(&hi,0,sizeof hi);hi.ai_family=AF_INET;hi.ai_socktype=SOCK_STREAM;uint32_t ip=0;if(!getaddrinfo(h,0,&hi,&r)&&r){ip=((Addr*)r->ai_addr)->sin_addr.s_addr;freeaddrinfo(r);}if(!ip){struct hostent*e=gethostbyname(h);if(e&&e->h_addr_list&&e->h_addr_list[0])memcpy(&ip,e->h_addr_list[0],4);}return ip;}
-// the host listens on .../h, every guest on a topic with its own number
-static int topic(char*o,uint32_t who){uint8_t h[32];derive("topic",h);strcpy(o,"counterforce/5/");for(int i=0;i<10;i++)sprintf(o+15+i*2,"%02x",h[i]);if(who)sprintf(o+35,"/%08x",(unsigned)who);else strcpy(o+35,"/h");return strlen(o);}
+// the host listens on .../h, every guest on a topic with its own number (always odd) and on number 2, where the host tells everybody at once
+static int topic(char*o,uint32_t who){uint8_t h[32];derive("topic",h);strcpy(o,"counterforce/6/");for(int i=0;i<10;i++)sprintf(o+15+i*2,"%02x",h[i]);if(who)sprintf(o+35,"/%08x",(unsigned)who);else strcpy(o+35,"/h");return strlen(o);}
+#define EVERYBODY 2
 static void bdrop(Broker*b){if(!b->err)b->err=-1;b->step=b->st;if(b->s>=0)close(b->s);b->s=-1;b->st=b->ip?-1:0;b->t=now;b->n=b->nt=0;}
 static void bflush(Broker*b){if(b->s<0||!b->nt)return;int k=send(b->s,b->tx,b->nt,0);if(k<0){int e=errno;if(e!=EAGAIN&&e!=EWOULDBLOCK){b->err=e;bdrop(b);}return;}memmove(b->tx,b->tx+k,b->nt-k);b->nt-=k;}
 static void bsend(Broker*b,const uint8_t*p,int n){if(b->s<0||b->nt+n>(int)sizeof b->tx)return;memcpy(b->tx+b->nt,p,n);b->nt+=n;bflush(b);}
@@ -89,7 +90,7 @@ static void brun(Broker*b){
   if(b->st==3&&now-b->ping>25){static const uint8_t p[2]={0xC0,0};b->ping=now;bsend(b,p,2);if(b->s<0)return;}
   bflush(b);if(b->s<0)return;int r=recv(b->s,b->rx+b->n,b->n>4096?sizeof b->rx-b->n:4000,0); /* small reads: the 3DS handles 8 KB and more in another way */ int e=errno;if(r<0&&e!=EAGAIN&&e!=EWOULDBLOCK){b->err=e;bdrop(b);return;}if(r)b->zero=0;else if(++b->zero>30){b->err=-3;bdrop(b);return;} /* one empty answer may be a hiccup, thirty in a row mean closed */ if(r>0)b->n+=r;
   while(b->n>=2){int l=b->rx[1]&127,h=2;if(b->rx[1]&128){if(b->n<3)break;l|=(b->rx[2]&127)<<7;h=3;if(b->rx[2]&128){bdrop(b);return;}}if(h+l>(int)sizeof b->rx){bdrop(b);return;}if(b->n<h+l)break;uint8_t*p=b->rx+h;int ty=b->rx[0]>>4;
-    if(ty==2){if(l<2||p[1]){bdrop(b);return;}char t[48];int tl=net_mode==NET_FIND?sprintf(t,LTOPIC "+"):topic(t,net_mode==NET_HOST?0:myid);uint8_t o[64]={0x82,(uint8_t)(tl+5),0,1,0,(uint8_t)tl};memcpy(o+6,t,tl);o[6+tl]=0;bsend(b,o,7+tl);if(b->s<0)return;b->ping=now;}
+    if(ty==2){if(l<2||p[1]){bdrop(b);return;}char t[48];int tl=net_mode==NET_FIND?sprintf(t,LTOPIC "+"):topic(t,net_mode==NET_HOST?0:myid);uint8_t o[128]={0x82,(uint8_t)(tl+5),0,1,0,(uint8_t)tl};memcpy(o+6,t,tl);int k=6+tl;o[k++]=0;if(net_mode==NET_GUEST){tl=topic(t,EVERYBODY);o[k++]=0;o[k++]=tl;memcpy(o+k,t,tl);k+=tl;o[k++]=0;o[1]=k-2;}bsend(b,o,k);if(b->s<0)return;b->ping=now;}
     if(ty==9){b->st=3;b->err=0;}
     if(ty==3&&l>2){int tl=p[0]<<8|p[1];if(net_mode==NET_FIND){if(2+tl<=l)roomin((char*)p+2,tl,p+2+tl,l-2-tl,b->rx[0]&1);}else if(2+tl<l)arrive(p+2+tl,l-2-tl,b-br+1);if(us<0)return;if(b->s<0)return;}
     memmove(b->rx,b->rx+h+l,b->n-h-l);b->n-=h+l;}}
@@ -115,7 +116,7 @@ static void fail(const char*why){net_close(why);net_state=NS_FAIL;}
 // ---- open rooms: only when the host switches it on. The code, the map and the host's name then lie open at the brokers; docs/index.html and "Find a room" show them. Addresses are never in there
 Room net_rooms[NROOM];int net_nrooms;static char lobwas[80];static float lobt;static int lobr;
 static void lobsend(const char*m){char t[48];uint8_t o[140];int tl=ltopic(t),n=strlen(m),k=0;o[k++]=0x31;o[k++]=2+tl+n;o[k++]=0;o[k++]=tl;memcpy(o+k,t,tl);k+=tl;memcpy(o+k,m,n);k+=n;for(int i=0;i<NB;i++)if(br[i].st==3)bsend(&br[i],o,k);}
-static void lobby(void){char m[80]="";int r=0,n=1,far=0,max=net_setup.per*2;for(int i=0;i<NB;i++)r|=(br[i].st==3)<<i;for(int i=0;i<NPEER;i++)if(pe[i].on){n++;far+=far_(&pe[i].a);}if(max>n-far+NET_FAR)max=n-far+NET_FAR;
+static void lobby(void){char m[80]="";int r=0,n=1,max=net_setup.per*2;for(int i=0;i<NB;i++)r|=(br[i].st==3)<<i;for(int i=0;i<NPEER;i++)if(pe[i].on)n++;if(max>NPEER+1)max=NPEER+1;
   if(net_public&&(net_state==NS_LOBBY||playing)&&n<max)snprintf(m,sizeof m,"1|%d|%s|%d|%d|%d|%d|%d|%d|%.10s",VERSION,net_code,net_setup.map%3,net_setup.split&1,net_setup.per,n,max,playing,myLook.name);
   if(!strcmp(m,lobwas)&&(!*m||(r==lobr&&now>=lobt&&now-lobt<20)))return;strcpy(lobwas,m);lobt=now;lobr=r;lobsend(m);}
 static void roomin(const char*t,int tl,const uint8_t*m,int n,bool kept){char s[100];uint32_t id=0;int a=strlen(LTOPIC);if(tl!=a+8||n>90||memcmp(t,LTOPIC,a))return;for(int i=a;i<tl;i++){int c=t[i],v=c>='0'&&c<='9'?c-'0':c>='a'&&c<='f'?c-'a'+10:-1;if(v<0)return;id=id<<4|v;}
@@ -147,7 +148,7 @@ int net_names(char o[8][12]){if(net_mode==NET_HOST){int n=0;memcpy(o[n++],myLook
 // ---------------------------------------------------------------- the host
 static Game*HG;static struct{float t;V3 p[MAXP];float c[MAXP];}hist[40];static int hh;
 static void seat(Game*g,Peer*q,bool fresh){q->slot=-1;int want=g->p[0].team;if(net_setup.split){int n[2]={0,0};for(int i=0;i<g->n;i++)if(!g->p[i].isBot)n[g->p[i].team]++;want=n[0]<n[1]?0:n[1]<n[0]?1:!g->p[0].team;}
-  for(int pass=0;pass<2&&q->slot<0;pass++)for(int i=1;i<g->n;i++)if(g->p[i].isBot&&(pass||g->p[i].team==want)){q->slot=i;break;}if(q->slot<0)return;
+  for(int pass=0;pass<4&&q->slot<0;pass++)for(int i=1;i<g->n;i++)if(g->p[i].isBot&&(pass>1||g->p[i].team==want)&&(pass&1||fresh||g->p[i].alive)){q->slot=i;break;} // on the right side, and rather a living oneif(q->slot<0)return;
   Player*p=&g->p[q->slot];p->isBot=false;p->remote=true;p->look=q->look;memcpy(p->paint,q->paint,W_POPPER);p->target=-1;p->useT=0;p->in.want=-1;
   if(fresh){p->money=800;p->primary=0;p->pistol=W_PIP;p->armor=0;p->kit=false;memset(p->nades,0,sizeof p->nades);p->cur=W_PIP;p->ammo[W_PIP]=WD[W_PIP].mag;p->res[W_PIP]=WD[W_PIP].reserve;}p->skin[0]=p->paint[0];if(p->pistol==W_PIP)p->skin[W_PIP]=p->paint[W_PIP];
   q->evAck=evHead;q->rosAck=0;q->done=q->got;q->bank=.3f;rosVer++;}
@@ -164,20 +165,26 @@ void net_match(Game*g){if(net_mode!=NET_HOST)return;HG=g;mid=mid%250+1;playing=t
 void net_lobby(void){if(net_mode!=NET_HOST)return;playing=false;game_remote=0;net_state=NS_LOBBY;for(int i=0;i<NPEER;i++)pe[i].slot=-1;}
 void net_after(Game*g){if(net_mode!=NET_HOST||!playing)return;for(int i=0;i<g->nev;i++){Event*e=&g->ev[i];evs[evHead++%256]=(NEv){e->type,0,e->w,e->x,e->a,e->b,e->p,e->q};}if(g->phase==PH_MATCH)for(int i=0;i<NPEER;i++)pe[i].done=pe[i].got;}
 static int norm6(V3 n){return n.x>.5f?0:n.x<-.5f?1:n.y>.5f?2:n.y<-.5f?3:n.z>.5f?4:5;}
-static void snapshot(Peer*q,bool slow){Game*g=HG;Buf b=pk('S');w32(&b,++pseq);w8(&b,mid);wf(&b,g->time);w32(&b,q->done);w8(&b,q->slot);w8(&b,g->phase);w8(&b,g->round);w8(&b,g->score[0]);w8(&b,g->score[1]);w8(&b,g->winner);w8(&b,g->reason);w8(&b,g->matchWinner);w8(&b,g->firstTo);w8(&b,g->n);w8(&b,g->swapped);
-  wf(&b,g->clock);wf(&b,g->kegT);wf(&b,g->beep);w8(&b,g->planted|g->defused<<1|g->kegDown<<2);w8(&b,g->plantSite);w8(&b,g->carrier);wv(&b,g->keg);w8(&b,rosVer);
-  for(int i=0;i<g->n;i++){Player*p=&g->p[i];w8(&b,p->alive|p->ground<<1|p->isBot<<2|p->team<<3|p->scoped<<4|p->kit<<5|(p->useT>0)<<6|(p->reload>0)<<7);wv(&b,p->pos);w16(&b,wrapa(p->yaw)*A16);w8(&b,(int)(clampf(p->pitch,-1.5f,1.5f)*80));w8(&b,ceilf(clampf(p->hp,0,100)));w8(&b,ceilf(p->armor));w8(&b,p->cur);w8(&b,p->primary);w8(&b,p->pistol);w8(&b,p->cur>=0&&p->cur<W_POPPER?p->skin[p->cur]:0);w8(&b,p->crouch*200);w8(&b,p->kick*1000);w8(&b,p->kills);w8(&b,p->deaths);w8(&b,p->target);w8(&b,p->useT*20);}
-  Player*m=&g->p[q->slot];wf(&b,m->pos.x);wf(&b,m->pos.y);wf(&b,m->pos.z);wf(&b,m->vel.x);wf(&b,m->vel.y);wf(&b,m->vel.z);wf(&b,m->nextFire);wf(&b,m->reload);wf(&b,m->swap);wf(&b,m->kick);wf(&b,m->crouch);wf(&b,m->blind);wf(&b,m->useT);wf(&b,m->step);wf(&b,m->hp);wf(&b,m->armor);w16(&b,m->money);w8(&b,m->prevButtons);for(int i=0;i<W_POPPER;i++){w8(&b,m->ammo[i]);w8(&b,m->res[i]);w8(&b,m->skin[i]);}for(int i=0;i<3;i++)w8(&b,m->nades[i]);
-  int n=0;for(int i=0;i<16;i++)n+=g->nade[i].on;w8(&b,n);for(int i=0;i<16;i++)if(g->nade[i].on){w8(&b,i);w8(&b,g->nade[i].type);wv(&b,g->nade[i].pos);wv(&b,g->nade[i].vel);}
-  n=0;for(int i=0;i<6;i++)n+=g->smoke[i].on;w8(&b,n);for(int i=0;i<6;i++)if(g->smoke[i].on){w8(&b,i);wf(&b,g->smoke[i].t);wv(&b,g->smoke[i].pos);}
-  w8(&b,slow);if(slow){n=0;for(int i=0;i<16;i++)n+=g->drop[i].on;w8(&b,n);for(int i=0;i<16;i++)if(g->drop[i].on){w8(&b,i);w8(&b,g->drop[i].w);w8(&b,g->drop[i].skin);wv(&b,g->drop[i].pos);}
-    for(int i=0;i<NCHICK;i++){Chick*c=&g->chick[i];w8(&b,(c->gone>0)|(c->panic>0)<<1|(c->wait>0)<<2|c->col<<3);wv(&b,c->pos);w8(&b,(int)(wrapa(c->yaw)*40));}}
-  uint32_t f=q->evAck;if(evHead-f>200)f=evHead-200;n=evHead-f;if(n>26)n=26;w32(&b,f);w8(&b,n);for(int i=0;i<n;i++){NEv*e=&evs[(f+i)%256];w8(&b,e->type);w8(&b,e->a);w8(&b,e->b);w8(&b,(e->w&31)|(e->x?32:0));wv(&b,e->p);if(e->type==EV_IMPACT)w8(&b,norm6(e->q));else if(e->type==EV_SHOT||e->type==EV_HIT)wv(&b,e->q);}
-  out(&b,&q->a);}
+// a snapshot: what everybody needs, then one player's own part, then the rest
+static void s_mid(Buf*b){Game*g=HG;w8(b,g->phase);w8(b,g->round);w8(b,g->score[0]);w8(b,g->score[1]);w8(b,g->winner);w8(b,g->reason);w8(b,g->matchWinner);w8(b,g->firstTo);w8(b,g->n);w8(b,g->swapped);
+  wf(b,g->clock);wf(b,g->kegT);wf(b,g->beep);w8(b,g->planted|g->defused<<1|g->kegDown<<2);w8(b,g->plantSite);w8(b,g->carrier);wv(b,g->keg);w8(b,rosVer);
+  for(int i=0;i<g->n;i++){Player*p=&g->p[i];w8(b,p->alive|p->ground<<1|p->isBot<<2|p->team<<3|p->scoped<<4|p->kit<<5|(p->useT>0)<<6|(p->reload>0)<<7);wv(b,p->pos);w16(b,wrapa(p->yaw)*A16);w8(b,(int)(clampf(p->pitch,-1.5f,1.5f)*80));w8(b,ceilf(clampf(p->hp,0,100)));w8(b,ceilf(p->armor));w8(b,p->cur);w8(b,p->primary);w8(b,p->pistol);w8(b,p->cur>=0&&p->cur<W_POPPER?p->skin[p->cur]:0);w8(b,p->crouch*200);w8(b,p->kick*1000);w8(b,p->kills);w8(b,p->deaths);w8(b,p->target);w8(b,p->useT*20);}}
+static void s_own(Buf*b,int slot){Game*g=HG;const Player*m=&g->p[slot];wf(b,m->pos.x);wf(b,m->pos.y);wf(b,m->pos.z);wf(b,m->vel.x);wf(b,m->vel.y);wf(b,m->vel.z);wf(b,m->nextFire);wf(b,m->reload);wf(b,m->swap);wf(b,m->kick);wf(b,m->crouch);wf(b,m->blind);wf(b,m->useT);wf(b,m->step);wf(b,m->hp);wf(b,m->armor);w16(b,m->money);w8(b,m->prevButtons);for(int i=0;i<W_POPPER;i++){w8(b,m->ammo[i]);w8(b,m->res[i]);w8(b,m->skin[i]);}for(int i=0;i<3;i++)w8(b,m->nades[i]);}
+static void s_rest(Buf*b,bool slow,uint32_t f){Game*g=HG;int n=0;for(int i=0;i<16;i++)n+=g->nade[i].on;w8(b,n);for(int i=0;i<16;i++)if(g->nade[i].on){w8(b,i);w8(b,g->nade[i].type);wv(b,g->nade[i].pos);wv(b,g->nade[i].vel);}
+  n=0;for(int i=0;i<6;i++)n+=g->smoke[i].on;w8(b,n);for(int i=0;i<6;i++)if(g->smoke[i].on){w8(b,i);wf(b,g->smoke[i].t);wv(b,g->smoke[i].pos);}
+  w8(b,slow);if(slow){n=0;for(int i=0;i<16;i++)n+=g->drop[i].on;w8(b,n);for(int i=0;i<16;i++)if(g->drop[i].on){w8(b,i);w8(b,g->drop[i].w);w8(b,g->drop[i].skin);wv(b,g->drop[i].pos);}
+    for(int i=0;i<NCHICK;i++){Chick*c=&g->chick[i];w8(b,(c->gone>0)|(c->panic>0)<<1|(c->wait>0)<<2|c->col<<3);wv(b,c->pos);w8(b,(int)(wrapa(c->yaw)*40));}}
+  n=evHead-f;if(n>26)n=26;w32(b,f);w8(b,n);for(int i=0;i<n;i++){NEv*e=&evs[(f+i)%256];w8(b,e->type);w8(b,e->a);w8(b,e->b);w8(b,(e->w&31)|(e->x?32:0));wv(b,e->p);if(e->type==EV_IMPACT)w8(b,norm6(e->q));else if(e->type==EV_SHOT||e->type==EV_HIT)wv(b,e->q);}
+}
+static void snapshot(Peer*q,bool slow){Buf b=pk('S');w32(&b,++pseq);w8(&b,mid);wf(&b,HG->time);w32(&b,q->done);w8(&b,q->slot);s_mid(&b);s_own(&b,q->slot);uint32_t f=q->evAck;if(evHead-f>200)f=evHead-200;s_rest(&b,slow,f);out(&b,&q->a);}
+// over the internet the host says it once for all: 'O' has everybody's own part, 'A' the rest. The broker hands them out, so more players cost the host little
+static void tell(const Buf*b){bool did[NB+1]={0};for(int i=0;i<NPEER;i++)if(pe[i].on&&far_(&pe[i].a)){int v=pe[i].a.sin_zero[0];if(v>NB||did[v])continue;did[v]=true;Addr a=mkaddr(EVERYBODY,0);a.sin_zero[0]=v;out(b,&a);}}
+static void snapall(bool slow){Buf o=pk('O'),b=pk('A');int n=0;uint32_t f=evHead;w32(&o,++pseq);w32(&b,pseq);w8(&o,mid);for(int i=0;i<NPEER;i++)if(pe[i].on&&pe[i].slot>0&&far_(&pe[i].a))n++;if(!n)return;w8(&o,n);
+  for(int i=0;i<NPEER;i++){Peer*q=&pe[i];if(!q->on||q->slot<=0||!far_(&q->a))continue;w32(&o,q->id);w32(&o,q->done);w8(&o,q->slot);int l=o.n;w8(&o,0);s_own(&o,q->slot);o.b[l]=o.n-l-1;if(evHead-q->evAck>evHead-f)f=q->evAck;}
+  if(evHead-f>26)f=evHead-26; /* somebody who is far behind misses old events instead of holding up the others */ tell(&o);w8(&b,mid);wf(&b,HG->time);int l=b.n;w16(&b,0);s_mid(&b);b.b[l]=b.n-l-2;b.b[l+1]=(b.n-l-2)>>8;s_rest(&b,slow,f);tell(&b);}
 static void hostin(Buf*b,int ty,const Addr*from){
   if(ty=='J'){if(r8(b)!=VERSION)return;uint32_t id=r32(b);Look l;uint8_t pa[W_POPPER];rn(b,&l,sizeof l);rn(b,pa,W_POPPER);if(b->bad)return;clean(&l);for(int i=0;i<W_POPPER;i++)pa[i]=SKIN_OK(i,pa[i]);Peer*q=0;for(int i=0;i<NPEER;i++)if(pe[i].on&&pe[i].id==id)q=&pe[i];
     int room=0;if(playing)for(int i=1;i<HG->n;i++)room+=HG->p[i].isBot;else{room=net_setup.per*2-1;for(int i=0;i<NPEER;i++)room-=pe[i].on;}
-    int fars=0;for(int i=0;i<NPEER;i++)fars+=pe[i].on&&far_(&pe[i].a);if(far_(from)&&fars>=NET_FAR)room=0; // the public brokers are free: keep it light
     if(!q&&room>0)for(int i=0;i<NPEER;i++)if(!pe[i].on){q=&pe[i];memset(q,0,sizeof*q);q->on=true;q->id=id;q->look=l;memcpy(q->paint,pa,W_POPPER);q->slot=-1;q->a=*from;q->last=now;if(playing){seat(HG,q,false);if(q->slot<0){q->on=false;q=0;}}break;}
     Buf o=pk(q?'W':'F');w32(&o,id);out(&o,from);return;}
   Peer*q=0;for(int i=0;i<NPEER;i++)if(pe[i].on&&same(&pe[i].a,from))q=&pe[i];
@@ -191,8 +198,9 @@ static void hostin(Buf*b,int ty,const Addr*from){
     if((int32_t)(last-q->got)>0){q->got=last;q->view=view;}}}
 static void hostrun(void){
   for(int i=0;i<NPEER;i++)if(pe[i].on&&now-pe[i].last>8)leave(&pe[i]);
-  if(playing){if(now-snapT>.048f){snapT=now;static int c;c++;for(int i=0;i<NPEER;i++)if(pe[i].on&&pe[i].slot>0){Peer*q=&pe[i];if(far_(&q->a)&&(c&1))continue;if(q->rosAck!=(rosVer&255)&&(far_(&q->a)?c/2+i:c+i)%4==0){Buf b=pk('R');w32(&b,++pseq);w8(&b,mid);w8(&b,rosVer);w8(&b,HG->n);for(int k=0;k<HG->n;k++)wn(&b,&HG->p[k].look,sizeof(Look));out(&b,&q->a);}snapshot(q,(far_(&q->a)?c/2+i:c+i)%4==0);}}}
-  else if(now-snapT>.25f){snapT=now;Buf b=pk('L');w32(&b,++pseq);char nm[8][12];int n=net_names(nm);w8(&b,n);for(int i=0;i<n;i++)wn(&b,nm[i],12);wn(&b,&net_setup,sizeof net_setup);for(int i=0;i<NPEER;i++)if(pe[i].on)out(&b,&pe[i].a);}}
+  if(playing){if(now-snapT>.048f){snapT=now;static int c;c++;bool ro=false,any=false;for(int i=0;i<NPEER;i++)if(pe[i].on&&pe[i].slot>0){Peer*q=&pe[i];if(far_(&q->a)){any=true;ro|=q->rosAck!=(rosVer&255);continue;}if(q->rosAck!=(rosVer&255)&&(c+i)%4==0){Buf b=pk('R');w32(&b,++pseq);w8(&b,mid);w8(&b,rosVer);w8(&b,HG->n);for(int k=0;k<HG->n;k++)wn(&b,&HG->p[k].look,sizeof(Look));out(&b,&q->a);}snapshot(q,(c+i)%4==0);}
+    if(any&&!(c&1)){if(ro&&c%8==4){Buf b=pk('R');w32(&b,++pseq);w8(&b,mid);w8(&b,rosVer);w8(&b,HG->n);for(int k=0;k<HG->n;k++)wn(&b,&HG->p[k].look,sizeof(Look));tell(&b);}snapall(c%8==0);}}}
+  else if(now-snapT>.25f){snapT=now;Buf b=pk('L');w32(&b,++pseq);char nm[8][12];int n=net_names(nm);w8(&b,n);for(int i=0;i<n;i++)wn(&b,nm[i],12);wn(&b,&net_setup,sizeof net_setup);for(int i=0;i<NPEER;i++)if(pe[i].on&&!far_(&pe[i].a))out(&b,&pe[i].a);tell(&b);}}
 // ---------------------------------------------------------------- the guest
 typedef struct{float t;V3 p;float yaw,pitch,crouch;}Samp;static Samp ring[MAXP][16];static int rn_[MAXP];
 static Cmd pend[128];static uint32_t cseq,cack,evNext;static int buyq,cmid,cslot,cros,lastMid=-1;static float off,rtime,dtrem;static bool synced,rounded;static V3 err;static Event evq[128];static int nevq;static Look roster[MAXP];static int rosN;static bool rosNew;
@@ -228,6 +236,9 @@ static void guestin(Buf*b,int ty,const Addr*from){
   if(!same(from,&srv))return;lastRx=now;if(ty=='Q'){fail("The host closed the match.");return;}
   if(ty=='L'){uint32_t s=r32(b);if((int32_t)(s-pseq)<=0)return;int n=r8(b);if(n>8)return;char nm[8][12];rn(b,nm,n*12);NetSetup ns;rn(b,&ns,sizeof ns);if(b->bad)return;pseq=s;for(int i=0;i<n;i++)nm[i][11]=0;memcpy(names,nm,sizeof nm);nnames=n;net_setup=ns;net_state=NS_LOBBY;}
   if(ty=='R'){r32(b);int m=r8(b),v=r8(b),n=r8(b);if(m!=lastMid||n>MAXP)return;Look l[MAXP];rn(b,l,n*sizeof(Look));if(b->bad)return;for(int i=0;i<n;i++){int k=l[i].kind;clean(&l[i]);l[i].kind=k<NKIND?k:0;}memcpy(roster,l,sizeof l);rosN=n;cros=v;rosNew=true;}
+  if(ty=='O'||ty=='A'){static Buf all,one;static uint32_t so,sa;static int ms;if(ty=='O'){uint32_t q=r32(b);int m=r8(b),n=r8(b);while(n-->0&&!b->bad){uint32_t id=r32(b);int at=b->r,l;r32(b);r8(b);l=r8(b);if(b->bad||b->r+l>b->n)return;if(id==myid){one.n=0;wn(&one,b->b+at,5);wn(&one,b->b+at+6,l);so=q;ms=m;break;}b->r+=l;}if(so!=q)return;}else{all=*b;sa=r32(b);}
+    if(so!=sa||!all.n||one.n<6)return;Buf c;c.n=c.r=0;c.bad=false;b=&all;int at=b->r=all.r;sa=r32(b);int m=r8(b);r32(b);int l=(uint16_t)r16(b);if(b->bad||m!=ms||b->r+l>b->n)return; // put together as if it had been said to this guest alone
+    wn(&c,b->b+at,9);wn(&c,one.b,5);wn(&c,b->b+b->r,l);wn(&c,one.b+5,one.n-5);wn(&c,b->b+b->r+l,b->n-b->r-l);so=sa-1;all.n=0;snapin(&c);if(haveCG)net_state=NS_GAME;return;}
   if(ty=='S'){snapin(b);if(haveCG)net_state=NS_GAME;}}
 static void guestrun(void){
   if(!joined){if(now-punchT>.2f){punchT=now;Buf j=pk('J');w8(&j,VERSION);w32(&j,myid);wn(&j,&myLook,sizeof(Look));wn(&j,myPaint,W_POPPER);static int c;c++;if(c%4==0&&net_meeting()){Addr a=mkaddr(1,0);out(&j,&a);}
@@ -267,7 +278,7 @@ void net_client(Game*g,Input*in,float dt){if(!haveCG)return;g->nev=0;
     stSent[cseq%128]=now;
 #endif
     Input ci=cin(&c);if(g->phase!=PH_MATCH)game_act(g,0,&ci,ms*.001f,false);}
-  if(now-sendT>(far_(&srv)?.062f:.030f)){sendT=now;Buf b=pk('C');w32(&b,myid);w8(&b,cmid);w32(&b,evNext);w8(&b,cros);wf(&b,rtime);w32(&b,cseq);int n=cseq-cack;if(n>40)n=40;if(n<0)n=0;w8(&b,n);for(int i=0;i<n;i++)wcmd(&b,&pend[(cseq-n+1+i)%128]);out(&b,&srv);}
+  int humans=0;for(int i=0;i<g->n;i++)humans+=!g->p[i].isBot;if(now-sendT>(far_(&srv)?humans>4?.083f:.062f:.030f)){sendT=now;Buf b=pk('C');w32(&b,myid);w8(&b,cmid);w32(&b,evNext);w8(&b,cros);wf(&b,rtime);w32(&b,cseq);int n=cseq-cack;if(n>40)n=40;if(n<0)n=0;w8(&b,n);for(int i=0;i<n;i++)wcmd(&b,&pend[(cseq-n+1+i)%128]);out(&b,&srv);}
   for(int i=0;i<nevq&&g->nev<MAXEV;i++){Event*e=&evq[i];g->ev[g->nev++]=*e;if(e->type==EV_KILL){for(int k=4;k>0;k--)g->feed[k]=g->feed[k-1];g->feed[0]=(Feed){e->a,e->b,e->w,e->x,g->time};}if(e->type==EV_HIT&&e->b==0){p->hurt=1;p->hurtDir=sub(e->q,p->pos);}if(e->type==EV_SHOT&&e->a>0)g->p[e->a].flash=1;}nevq=0;}
 // ---------------------------------------------------------------- every frame
 static void arrive(const uint8_t*m,int n,int via){static Buf b;if(n>SEALMAX)return;n=unseal(m,n,b.b);if(n<9||n>1400)return;uint32_t id;memcpy(&id,b.b,4);if(memcmp(b.b+4,tag,4))return;b.n=n;b.r=9;b.bad=false;int ty=b.b[8];

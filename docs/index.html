@@ -53,14 +53,14 @@ a{color:#8a4600;font-weight:500}
 </div></main>
 <img id="map" src="site/aurora.jpg" width="1600" height="700" alt="The map Aurora: a red icebreaker called BOREALIS stranded on the ice, with a wooden ramp up to its deck">
 <section><div class="in">
-<div><h2>Join a room</h2><ol><li>Pick a code above.</li><li>On your 3DS, open Play online and choose Join with a code.</li><li>Type the code in.</li></ol><p class="note">The game has this list too: Play online, then Find a room.</p></div>
-<div><h2>Show your own room</h2><ol><li>In Play online, choose Host a match.</li><li>Press Y to turn on “Show in the room list”.</li><li>Start the match when your friends are in. Others can still join while it runs.</li></ol><p class="note">It's off until you turn it on, for every new room. This page then shows your PAL's name, the map and the code, and anyone can join. Your internet address is never shown.</p></div>
+<div><h2>Join a room</h2><ol><li>Pick a code above.</li><li>On your 3DS, open Play online and choose Join with a code.</li><li>Type the code in.</li></ol><p class="note">The game has this list too: Play online, then Browse games.</p></div>
+<div><h2>Show your own room</h2><ol><li>In Play online, choose Host a game for anybody.</li><li>Start the match when your friends are in. Others can still join while it runs.</li></ol><p class="note">It's off until you turn it on, for every new room. This page then shows your PAL's name, the map and the code, and anyone can join. Your internet address is never shown.</p></div>
 <div id="get"><h2>Get Counter Force</h2><img src="install-qr.png" width="720" height="920" alt="QR code that installs Counter Force through FBI"><p class="note">Scan with FBI, or see <a href="https://github.com/MulletModder/CF">GitHub</a>.</p></div>
 </div></section>
 <script>
 {
 // The rooms lie at the same public MQTT brokers that the game uses (src/net.c, lobby). This page only reads them.
-const VERSION=5,HOSTS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'],TOPIC='counterforcelobby/1/';
+const VERSION=6,HOSTS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'],TOPIC='counterforcelobby/1/';
 const MAPS=['Mesa','Aurora','Surprise map'];
 const $=i=>document.getElementById(i),enc=new TextEncoder,dec=new TextDecoder('latin1'),rooms=new Map(),up=new Set();let ready=false;
 const el=(t,c,s)=>{const e=document.createElement(t);if(c)e.className=c;e.textContent=s;return e;};
@@ -70,7 +70,7 @@ const show=()=>{const now=Date.now(),L=[...rooms.values()].filter(r=>now-r.at<50
   $('count').textContent=L.length?L.length+(L.length>1?' open rooms':' open room'):up.size&&ready?'No open rooms':ready?'No connection':'Looking for rooms';
   $('rooms').replaceChildren(...L.map(r=>{const li=el('li','room',''),d=el('div','what',''),b=el('button','','Copy');d.append(el('b','',r.game),el('span','',[r.len,'hosted by '+r.name].filter(Boolean).join(', ')));if(r.v!==VERSION)d.append(el('span','old','Needs '+(r.v>VERSION?'a newer':'an older')+' version of the game'));
     b.setAttribute('aria-label','Copy code '+r.code);b.onclick=async()=>{try{await navigator.clipboard.writeText(r.code);b.textContent='Copied';}catch{b.textContent=r.code;}setTimeout(()=>b.textContent='Copy',1500);};li.append(el('div','code',r.code.slice(0,3)+' '+r.code.slice(3)),d,b);return li;}));
-  $('none').hidden=!!L.length||!ready;$('nt').textContent=up.size?'Nobody is waiting right now':'The room list can’t be reached';$('np').textContent=up.size?'Open a room yourself and press Y to show it here. This page updates by itself, so you can leave it open.':'Check your internet connection. This page keeps trying.';};
+  $('none').hidden=!!L.length||!ready;$('nt').textContent=up.size?'Nobody is waiting right now':'The room list can’t be reached';$('np').textContent=up.size?'Host a game for anybody and it shows up here. This page updates by itself, so you can leave it open.':'Check your internet connection. This page keeps trying.';};
 const link=(url,i)=>{const w=new WebSocket(url,'mqtt');w.binaryType='arraybuffer';let b=new Uint8Array(0),ping,dead=setTimeout(()=>w.close(),12000);
   const send=(t,...x)=>{const n=x.reduce((a,q)=>a+q.length,0),o=new Uint8Array(2+n);o[0]=t;o[1]=n;let p=2;for(const q of x){o.set(q,p);p+=q.length;}w.send(o);};
   const text=s=>{const q=enc.encode(s);return[[q.length>>8,q.length&255],q];};

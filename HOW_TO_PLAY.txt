@@ -1,4 +1,4 @@
-COUNTER FORCE v0.6 - a round-based team shooter for the Nintendo 3DS
+COUNTER FORCE v0.7 - a round-based team shooter for the Nintendo 3DS
 
 INSTALL (pick one)
 - Fizzkeg.cia: copy it to the SD card, open FBI, choose the file, then "Install CIA".
@@ -16,15 +16,16 @@ Aurora  the BOREALIS, a rebuilt icebreaker that lies on land in the Arctic. Pad 
         the cargo hold below. Ways in: ramps on both sides, the snowdrift, the stern door and two holes in the hull.
 Pick the map before a match, or choose Surprise.
 
-PLAY ONLINE (no PC needed: up to 4 players over the internet, up to 8 on the same Wi-Fi)
-Every player needs their own 3DS, Wi-Fi and the same version of the game.
-1. One player picks "Play online", then "Host a match". A six-character room code appears.
-2. Tell your friends the code. They pick "Play online", then "Join with a code", and type it in.
-3. The host picks the sides, bots, team size and length, then START.
-Every player needs the same version: v0.6 plays only with v0.6.
-"Find a room" lists rooms that anybody may join. Yours is only in there if you press Y in your room. That is off for
-every new room. The list then shows your PAL's name, the map and the code to everybody, never an internet address.
-The same list is on the web: https://mulletmodder.github.io/CF/
+PLAY ONLINE (no PC needed: up to 8 players, over the internet or on the same Wi-Fi)
+"Play online" has four ways in:
+- Browse games: every open game, with its map and players. "Quick join" takes you into the fullest one with a free
+  place. Running matches are in the list too: you take over a bot, or start in the next round.
+- Host a game for anybody: it shows up in that list, and on https://mulletmodder.github.io/CF/
+- Host a game for friends: only people who know the six-character room code can join.
+- Join with a code: type in your friend's code.
+The host can switch between anybody and friends with Y in the room. An open game shows your PAL's name, the map and
+the code to everybody, never an internet address.
+Every player needs the same version: v0.7 plays only with v0.7.
 Friends can also join while a match is running. Bots fill the empty places and take over for anyone who leaves.
 The match runs on the host's 3DS, so it ends when the host leaves. Pausing does not stop an online match.
 Players never get each other's internet address. Over the internet everything goes through a free public relay

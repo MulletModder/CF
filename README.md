@@ -9,9 +9,9 @@ See who is waiting for a match: [open rooms](https://mulletmodder.github.io/CF/)
 <p align="center"><img src="docs/bandanas.png" width="640" alt="Five PALs with yellow, blue, green, purple and white bandanas"></p>
 
 - Bots that split up, guard, regroup and cover each other
-- Online play with a room code, without showing anyone's IP address
+- Online play for up to 8, without showing anyone's IP address
 - Two maps: Mesa, a sunny warehouse yard, and Aurora, an old icebreaker stranded in the Arctic
-- A list of open rooms, in the game and on the web, for hosts who switch it on
+- A game browser with quick join, also into running matches; the open games are on the web too
 - Six PALs of your own, with faces, hair, hats, clothes, things to say and codes to share. PAL codes work in PAL Sports too
 - A callout wheel on the D-pad: your team hears you, and bots answer and do it
 - Look at your gun or knife from both sides, with its skin
@@ -46,7 +46,7 @@ You can also open the **Actions** tab, pick the newest "Build" run with a green 
 
 ## Online play
 
-One 3DS hosts and runs the match; the others send their buttons and get the results. There is no server of our own. Over the internet every packet goes through a public MQTT broker, encrypted with a key made from the room code, and addresses are never sent, so players can't see each other's IP address. Only the broker sees where a 3DS connects from. The public brokers are free and come without guarantees, so internet rooms stop at 4 players and use half the update rate. On the same Wi-Fi the consoles talk directly over UDP, up to 8 players.
+One 3DS hosts and runs the match; the others send their buttons and get the results. There is no server of our own. Over the internet every packet goes through a public MQTT broker, encrypted with a key made from the room code, and addresses are never sent, so players can't see each other's IP address. Only the broker sees where a 3DS connects from. The public brokers are free and come without guarantees, so internet players get half the update rate, and the host sends one shared copy that the broker hands to everybody. That way 8 players take less of the host's upload than 4 did before. On the same Wi-Fi the consoles talk directly over UDP, up to 8 players.
 
 ## Source
 

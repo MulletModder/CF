@@ -79,9 +79,9 @@ int main(int ac,char**av){t0=sec();signal(SIGINT,onstop);
 #ifdef _WIN32
   WSADATA w;if(WSAStartup(MAKEWORD(2,2),&w)){puts("Windows networking didn't start.");return 1;}timeBeginPeriod(1);
 #endif
-  lf=fopen("online-test-log.txt","a");time_t tt=time(0);if(lf)fprintf(lf,"\n==== Counter Force test partner for v0.6, %s",ctime(&tt));map_(0);
+  lf=fopen("online-test-log.txt","a");time_t tt=time(0);if(lf)fprintf(lf,"\n==== Counter Force test partner for v0.7, %s",ctime(&tt));map_(0);
   if(ac>2){int host=!strcmp(av[1],"host");net_nolan=!strcmp(av[1],"net");return !session(host,av[2],ac>3?atoi(av[3]):0);} // partner host - | net CODE | wifi CODE [SECONDS]
-  puts("Counter Force test partner for v0.6\n\nA second player, Claude, that plays by itself so that you can test online play.\nIt uses the same connection as the game. Your 3DS needs v0.6 too.\n");
+  puts("Counter Force test partner for v0.7\n\nA second player, Claude, that plays by itself so that you can test online play.\nIt uses the same connection as the game. Your 3DS needs v0.7 too.\n");
   char a[64],c[64];for(;;){stop=0;puts("1  Join your 3DS's room over the internet, like a friend far away\n2  Join your 3DS's room on the same Wi-Fi\n3  Open a room here that your 3DS joins\n4  Quit");if(!ask("Type a number and press Enter: ",a,64)||a[0]=='4')break;if(a[0]<'1'||a[0]>'3')continue;
     c[0]=0;if(a[0]!='3'&&!ask("Room code on the 3DS: ",c,64))break;net_nolan=a[0]=='1';say(a[0]=='1'?"Test: join over the internet":a[0]=='2'?"Test: join on the same Wi-Fi":"Test: open a room");puts("Ctrl+C ends the test.");session(a[0]=='3',c,0);puts("\nThe results are in online-test-log.txt, next to this program.\n");}
   return 0;}

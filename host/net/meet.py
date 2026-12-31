@@ -37,9 +37,10 @@ def client(c):
                 while i<len(p): n=struct.unpack('>H',p[i:i+2])[0]; f.append(p[i+2:i+2+n]); i+=2+n
                 assert len(f)==3; will=(f[1],f[2],bool(p[7]&32))
             if t==8:
-                n=struct.unpack('>H',p[2:4])[0]
-                with lock: subs.append((p[4:4+n],c))
-                print('sub',p[4:4+n].decode(),flush=True); c.sendall(b'\x90\3'+p[:2]+b'\0'); [c.sendall(m) for q,m in list(kept.items()) if hit(p[4:4+n],q)]
+                i=2; fs=[]
+                while i<len(p): n=struct.unpack('>H',p[i:i+2])[0]; fs.append(p[i+2:i+2+n]); i+=3+n
+                with lock: subs.extend((f,c) for f in fs)
+                print('sub',*[f.decode() for f in fs],flush=True); c.sendall(b'\x90'+bytes([2+len(fs)])+p[:2]+b'\0'*len(fs)); [c.sendall(m) for q,m in list(kept.items()) for f in fs if hit(f,q)]
             if t==12: c.sendall(b'\xd0\0')
             if t==3:
                 n=struct.unpack('>H',p[:2])[0]; v=seen.setdefault(p[2:2+n].decode()[-9:],[0,0]); v[0]+=1; v[1]+=l; v[0]%100==0 and print('pub',p[2:2+n].decode()[-9:],*v,flush=True)
