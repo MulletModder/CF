@@ -24,7 +24,7 @@ typedef struct{V3 p,v;float t,life,size;uint8_t c[4];int kind;}Part;static Part 
 typedef struct{V3 a,b;float t;}Tracer;static Tracer tr[24];static int tn;
 typedef struct{V3 p,n;float t;}Hole;static Hole holes[48];static int hn;
 typedef struct{int tex,first,n;float a[3],b[3];}Chunk;static Chunk*ch;static int nch,vbMap,vbMod,*mod;
-enum{TX_WHITE=10,TX_FACES,TX_FONT,TX_BLOB,TX_CAMO,TX_IRIS,TX_BEARD,TX_SNOW,TX_ICE,TX_HULL,TX_DECK,TX_SHIP,TX_JERSEY,TX_SUITS,TX_LETTERS,TX_GRAPE,TX_N};static int tex[TX_N],stex[NSKIN],texLogo;
+enum{TX_WHITE=10,TX_FACES,TX_FONT,TX_BLOB,TX_CAMO,TX_IRIS,TX_BEARD,TX_SNOW,TX_ICE,TX_HULL,TX_DECK,TX_SHIP,TX_JERSEY,TX_SUITS,TX_LETTERS,TX_GRAPE,TX_N};static int tex[TX_N],stex[NSKALL],texLogo;
 typedef struct{uint16_t x,y,w,h;float adv;}Met;static Met*met;
 static const char*const KNAME[NKNIFE]={"Wrench","Bowie knife","Karambit","Balisong","Tanto","Kukri","Trench knife","Cleaver","Butter knife"};
 static const char*TEAMN[2]={"INSURGENTS","INFIDELS"};
@@ -65,7 +65,7 @@ static void sky(void){static const uint8_t C[2][4][3]={{{246,214,170},{190,216,2
   for(int b=0;b<2;b++)for(int i=0;i<24;i++)for(int j=0;j<2;j++){static const int o[6][2]={{0,0},{1,0},{1,1},{0,0},{1,1},{0,1}};for(int k=0;k<6;k++){int q=i+o[k][0],h=j+o[k][1];float u=q/24.f,a=(b?2.2f:-1.0f)+(u-.5f)*(b?2.6f:3.4f)+.16f*sinf(u*9+T*.22f+b*2)+.07f*sinf(u*23-T*.35f),e=(b?.62f:.42f)+.10f*sinf(u*6+T*.13f+b)+(h==0?0:h==1?.07f:.42f+.1f*sinf(u*17+T*.5f)),f=sinf(u*PI)*(.55f+.45f*sinf(u*31+T*.8f+b))*(b?.55f:.85f),r=58;
       static const uint8_t g[3][3]={{120,255,190},{70,240,170},{120,90,230}};v[n++]=(Vtx){eye.x+sinf(a)*cosf(e)*r,eye.y+sinf(e)*r,eye.z-cosf(a)*cosf(e)*r,0,0,g[h][0],g[h][1],g[h][2],(uint8_t)(h==2?0:h==1?210*f:60*f)};}}
   gfx_dyn(v,n,tex[TX_WHITE],0,F_BLEND|F_ADD|F_NOWRITE|F_NOTEST);}
-static void gun(int w,M4 m,int skin){int k=w<0?-1-w:0;if(w<0)w=0;if(skin<=0||skin>=NSKIN||w>=W_POPPER){part(k?M_K1+k-1:M_W0+w,&m,WHT,1,tex[TX_WHITE],0,0,F_CULL);return;} // below 0: one of the knives
+static void gun(int w,M4 m,int skin){int k=w<0?-1-w:0;if(w<0)w=0;if(skin<=0||skin>=(w?NSKIN:NSKALL)||w>=W_POPPER){part(k?M_K1+k-1:M_W0+w,&m,WHT,1,tex[TX_WHITE],0,0,F_CULL);return;} // below 0: one of the knives
   part(k?M_KP1+(k-1)*2:M_P0+w*2,&m,WHT,1.12f,stex[skin],skin==1?m.m[0][2]*.45f+m.m[1][2]*.3f:0,0,F_CULL);part(k?M_KQ1+(k-1)*2:M_Q0+w*2,&m,WHT,1,tex[TX_WHITE],0,0,F_CULL);} // gold catches the light as it turns
 static bool visible(V3 p,float r){V3 v=xf(&view,p);float th=tanf(fov/2),tx=th*400/240*1.08f,d=-v.z;return d>-r&&fabsf(v.x)-d*tx<r*2&&fabsf(v.y)-d*th<r*1.6f;}
 static bool is_talking(int who);
@@ -119,14 +119,19 @@ static void fx(void){int n=0; // smoke, sparks and tracers, after everything sol
   if(n)gfx_dyn(bv,n,tex[TX_WHITE],0,F_BLEND|F_NOWRITE);}
 static void snowfall(void){if(!game_map||under_roof(eye))return;int n=0;for(int i=0;i<70;i++){float f=T*(.5f+(i%5)*.09f);V3 p=v3(fmodf(i*7.31f+T*.55f+sinf(T*.6f+i)*.3f,16),fmodf(i*3.77f+64000-f,7),fmodf(i*5.13f+T*.2f,16));p.x=eye.x-8+fmodf(p.x-eye.x+1600,16);p.z=eye.z-8+fmodf(p.z-eye.z+1600,16);p.y=eye.y-3+fmodf(p.y-eye.y+700,7);if(p.y<0||len(sub(p,eye))<.8f)continue;static const uint8_t w[3]={255,255,255};n=bill(n,p,.022f+(i%3)*.008f,w,200);}
   if(n)gfx_dyn(bv,n,tex[TX_BLOB],0,F_BLEND|F_NOWRITE);}
+#define INSP 3.6f
+static int whl;static float whT;static float inspT;static int inspW;   // looking at the thing in hand: seconds so far, 0: not
+static float smo(float a,float b,float t){t=clampf((t-a)/(b-a),0,1);return t*t*(3-2*t);}static float mixf(float a,float b,float t){return a+(b-a)*t;}
 static void viewmodel(Player*p){if(p->cur==W_STORK&&p->scoped)return;
   float dip=p->swap>0?p->swap/.45f*.3f:0;if(p->reload>0){float k=p->reload/WD[p->cur].reload;dip=.16f*sinf(k*PI);}float am=p->scoped?1:0;static float aim;aim+=(am-aim)*.25f;
   float s=.42f,bx=sinf(bobT)*.010f*(1-aim*.8f),by=-fabsf(cosf(bobT))*.010f*(1-aim*.8f);bool melee=p->cur==0,nade=p->cur>=W_POPPER;
   V3 o=v3(.095f*(1-aim*.98f)+bx+swayx,(p->cur<W_ZIPPER?-.082f:-.098f)+aim*(p->cur<W_ZIPPER?.03f:.045f)+by-dip*.5f+swayy,-.20f+p->kick*.35f+(melee?-.12f*p->flash:0));
+  float I=inspT>0&&p==&G.p[0]?smo(0,.4f,inspT)*(1-smo(INSP-.4f,INSP,inspT)):0,yb=melee&&p->look.knife?.95f+p->flash*.9f:0,xb=melee?p->look.knife?.62f-p->flash*.5f:.7f-p->flash*1.1f:0; // I: how much it is held up to look at
+  if(I>0){static const float LN[W_POPPER]={.40f,.30f,.45f,.74f,1.03f,1.06f,1.02f,1.37f};float t=smo(1.45f,2.05f,inspT);o=v3(mixf(o.x,mixf(.075f,-.075f,t)*LN[p->cur]*1.35f,I),mixf(o.y,-.045f,I),mixf(o.z,-.25f-.17f*LN[p->cur],I));yb=mixf(yb,mixf(1.28f,-1.28f,t)+sinf(inspT*2.2f)*.12f,I);xb=mixf(xb,.10f+(melee&&p->look.knife?2*PI*t:0),I);}
   M4 inv=mm(mt(eye.x,eye.y,eye.z),mm(ry(p->yaw),rx(p->pitch+p->kick*.75f)));
-  M4 g=mm(inv,mm(mt(o.x,o.y,o.z),mm(melee&&p->look.knife?mm(ry(.95f+p->flash*.9f),rx(.62f-p->flash*.5f)):rx(p->kick*1.6f+dip*1.6f+(melee?.7f-p->flash*1.1f:0)),mm(rz(p->reload>0?dip*2:0),ms(s,s,s)))));
+  M4 g=mm(inv,mm(mt(o.x,o.y,o.z),mm(mm(ry(yb),rx(xb+p->kick*1.6f+(melee&&p->look.knife?0:dip*1.6f))),mm(rz(p->reload>0?dip*2:0),ms(s,s,s)))));
   M4 h=mm(g,mt(0,-.075f,.02f));part(M_HAND,&h,handcol(&p->look),1,tex[TX_WHITE],0,0,F_CULL);
-  if(!melee&&!nade){bool two=p->cur>=W_ZIPPER;M4 h2=mm(g,two?mt(-.01f,-.055f-(p->reload>0?dip*1.2f:0),-.32f):mt(-.06f,-.10f,.0f));part(M_HAND,&h2,handcol(&p->look),1,tex[TX_WHITE],0,0,F_CULL);}
+  if(!melee&&!nade&&I<.05f){bool two=p->cur>=W_ZIPPER;M4 h2=mm(g,two?mt(-.01f,-.055f-(p->reload>0?dip*1.2f:0),-.32f):mt(-.06f,-.10f,.0f));part(M_HAND,&h2,handcol(&p->look),1,tex[TX_WHITE],0,0,F_CULL);}
   gun(p->cur?p->cur:-1-p->look.knife,g,p->cur<W_POPPER?p->skin[p->cur]:0);
   if(p->flash>.3f&&p->cur>0&&!nade){static const float L[]={0,.24f,.37f,.43f,.64f,.67f,.68f,.96f};V3 m=xf(&g,v3(0,.035f,-L[p->cur]-.03f));static const uint8_t c[3]={255,226,130};int n=bill(0,m,.05f+.03f*p->flash,c,255);gfx_dyn(bv,n,tex[TX_BLOB],0,F_BLEND|F_NOWRITE);}}
 // ------------------------------------------------------------------ setup
@@ -139,7 +144,7 @@ static void migrate(void){Save5 o;SaveV1 v;if(plat_load_save(&o,sizeof o)&&o.mag
     memcpy(&S.mode,o.f,sizeof o.f);S.owned=o.owned;S.split=o.split;S.wins=o.wins;S.crates[0]=o.crates;S.crates[1]=o.wins/5;S.crates[2]=o.wins/10;memcpy(S.paint,o.paint,W_POPPER);default_outfits(l);clean_look(l);}
   else{S.mode=plat_new3ds()?0:1;if(plat_load_save(&v,sizeof v)&&v.magic==0x465A4B31){memcpy(ME->name,v.me.name,10);ME->skin=v.me.f[0]%10;memcpy(&S.mode,v.rest,sizeof v.rest);}default_outfits(ME);clean_look(ME);}}
 #include "talk.h"
-void app_init(void){static const char*TN[TX_N]={"concrete","brick","corr","planks","crate","asphalt","tile","metal","plaster","signs","white","faces","font","blob","camo","iris","beard","snow","ice","hull","deck","ship","jersey","suits","letters","grape"};for(int i=0;i<TX_N;i++)tex[i]=gfx_tex(TN[i],i==TX_SHIP?2:i<11||i==TX_CAMO||(i>=TX_SNOW&&i<TX_SHIP));texLogo=gfx_tex("logo",false);for(int i=1;i<NSKIN;i++){char b[12];snprintf(b,12,"skin%d",i);stex[i]=gfx_tex(b,true);}
+void app_init(void){static const char*TN[TX_N]={"concrete","brick","corr","planks","crate","asphalt","tile","metal","plaster","signs","white","faces","font","blob","camo","iris","beard","snow","ice","hull","deck","ship","jersey","suits","letters","grape"};for(int i=0;i<TX_N;i++)tex[i]=gfx_tex(TN[i],i==TX_SHIP?2:i<11||i==TX_CAMO||(i>=TX_SNOW&&i<TX_SHIP));texLogo=gfx_tex("logo",false);for(int i=1;i<NSKALL;i++){char b[12];snprintf(b,12,"skin%d",i);stex[i]=gfx_tex(b,true);}
   int n;loadmap(0);void*hd;vbMod=gfx_vfile("models.bin",&hd);mod=(int*)hd+2;met=plat_load("font.met",&n);
   Save s;if(plat_load_save(&s,sizeof s)&&s.magic==S.magic){S=s;S.npals=S.npals<1?1:S.npals>NPALS?NPALS:S.npals;S.cur=S.cur<0||S.cur>=S.npals?0:S.cur;for(int i=0;i<S.npals;i++)clean_look(&S.pals[i]);}else migrate();
   dlg_init();G.rng=1234567;game_start(&G,5,0,1,7,0);plat_music(S.music);}
@@ -147,7 +152,9 @@ static void save(void){plat_save(&S,sizeof S);}
 static void say(const char*s,float t){snprintf(msg,64,"%s",s);msgT=t;}
 static void snd3(int s,V3 p,float v,float pitch){V3 d=xf(&view,p);float l=len(d);float k=v/(1+l*l*.012f);if(k<.02f)return;plat_play(s,k,clampf(d.x/(l+1),-1,1)*.8f,pitch);}
 static int won[3];static int nown(void){int n=0;for(int i=1;i<NSKIN;i++)n+=S.owned>>i&1;return n;}
+static bool PT_eat;
 #include "crates.h"
+#include "calls.h"
 static void events(void){int me=G.human;static const int GS[]={S_SPANNER,S_PIP,S_THUMPER,S_ZIPPER,S_BARNDOOR,S_CLATTER,S_STEADY,S_STORK};bool inGame=st==ST_GAME||st==ST_PAUSE;
   for(int i=0;i<G.nev;i++){Event*e=&G.ev[i];bool mine=inGame&&e->a==me&&me>=0;float pv=.95f+.1f*(rand()%100)/100;
     if(e->type==EV_IMPACT){holes[hn++%48]=(Hole){e->p,e->q,12};for(int k=0;k<3;k++)spawnp(e->p,add(mul(e->q,1.5f),v3(fr(1),fr(1)+.8f,fr(1))),.3f,.05f,210,196,170,0);spawnp(e->p,mul(e->q,.4f),.4f,.10f,190,180,165,1);}
@@ -170,7 +177,7 @@ static void events(void){int me=G.human;static const int GS[]={S_SPANNER,S_PIP,S
       case EV_DEFUSE:if(e->b)plat_play(S_DEFUSE,.8f,0,1);else snd3(S_SWAP,e->p,.8f,1.3f);break;case EV_BEEP:snd3(S_BEEP,e->p,.7f,1+.3f*(1-clampf(G.kegT/40,0,1)));break;case EV_BOUNCE:snd3(S_BOUNCE,e->p,.5f,pv);break;
       case EV_KEG:if(e->b){if(mine)say("You have the bomb. Plant it on a pad.",3);}else if(G.p[me].team==RUSTLER)say("The bomb was dropped!",2.5f);break;
       case EV_ROUND:if(e->a>=0){speak(anyone(G.winner,true),SAY_WIN,.9f);speak(0,G.winner==G.p[me].team?SAY_WIN:SAY_LOSE,1.6f);}if(e->a<0){if(G.round==1)speak(0,SAY_START,.6f);else speak(anyone(-1,true),SAY_START,.6f);plat_play(S_GO,.6f,0,1);shopOpen=0;say(G.p[me].team==RUSTLER?(G.carrier==me?"Plant the bomb on pad 1 or pad 2":"Protect the bomb carrier"):"Guard both pads",3);}break;
-      case EV_CLUCK:snd3(e->b?S_SQUAWK:S_CLUCK,e->p,e->b?.6f:.4f,pv*(1+.04f*(e->a%5)));break;case EV_FEATHER:snd3(S_SQUAWK,e->p,.9f,1.25f*pv);break;
+      case EV_CLUCK:snd3(e->b?S_SQUAWK:S_CLUCK,e->p,e->b?.6f:.4f,pv*(1+.04f*(e->a%5)));break;case EV_CALL:heard(e->a,e->w,e->p);break;case EV_FEATHER:snd3(S_SQUAWK,e->p,.9f,1.25f*pv);break;
       case EV_WIN:earn();save();plat_play(S_WIN,.8f,0,1);break;case EV_LOSE:plat_play(S_LOSE,.8f,0,1);break;}}}
 // ------------------------------------------------------------------ input and updates
 static void tone(void){plat_play(S_MENU,.4f,0,1);}
@@ -197,12 +204,14 @@ static void play(const Pad*p,float dt){Player*me=&G.p[0];if(autoin){autoin=false
     if(hit(p,230,210,86,28))shopOpen=0;
   }else{
     if(d&K_SELECT&&!m1&&can_buy(&G,0,W_POPPER)!=1)shopOpen=1;
-    for(int i=0;i<6;i++)if(hit(p,204,4+i*26,112,24)){int w=i==0?me->primary:i==1?me->pistol:i==2?W_SPANNER:W_POPPER+i-3;if(w||i==2)H.want=w;}
-    if(hit(p,204,162,112,24))b|=IN_RELOAD;if(hit(p,204,188,112,24)&&can_buy(&G,0,W_POPPER)!=1)shopOpen=1;
-    if(!m1){if(h&K_A)b|=IN_USE;if(d&K_UP)b|=IN_USE;if(d&K_DOWN)crouchT=!crouchT;int nd=0;if(d&(K_RIGHT|K_ZR))nd=1;if(d&K_LEFT)nd=-1;if(nd){int c=me->cur>=W_POPPER?me->cur-W_POPPER:(nd>0?-1:3);for(int k=0;k<3;k++){c=(c+nd+3)%3;if(me->nades[c]){H.want=W_POPPER+c;break;}}}}
+    if(!whTouch){for(int i=0;i<6;i++)if(hit(p,204,4+i*26,112,24)){int w=i==0?me->primary:i==1?me->pistol:i==2?W_SPANNER:W_POPPER+i-3;if(w||i==2)H.want=w;}
+    if(hit(p,204,162,112,24))b|=IN_RELOAD;if(hit(p,204,188,112,24)&&can_buy(&G,0,W_POPPER)!=1)shopOpen=1;else if(hit(p,204,214,112,24)){whTouch=true;PT_eat=true;}}
+    if(!m1){if(h&K_A)b|=IN_USE;int nd=d&K_ZR?1:0;if(nd){int c=me->cur>=W_POPPER?me->cur-W_POPPER:(nd>0?-1:3);for(int k=0;k<3;k++){c=(c+nd+3)%3;if(me->nades[c]){H.want=W_POPPER+c;break;}}}}
   }
-  if(m1){if(h&K_X)ly+=1;if(h&K_B)ly-=1;if(h&K_A)lx+=1;if(h&K_Y)lx-=1;if(!shop){if(h&K_UP)b|=IN_USE;if(d&K_RIGHT)H.want=next_weapon(me,1);if(d&K_LEFT)b|=IN_RELOAD;if(d&K_DOWN)crouchT=!crouchT;}if(h&K_SELECT)b|=IN_JUMP;}
-  else{lx=p->sx;ly=p->sy;if(h&K_B)b|=IN_JUMP;if(h&K_Y)b|=IN_RELOAD;if(d&K_X)H.want=next_weapon(me,1);if((d&K_UP)&&!shop)H.want=me->cur?W_SPANNER:next_weapon(me,1);if(h&K_ZL)b|=IN_CROUCH;}
+  bool wt=whTouch;if(PT_eat)PT_eat=false;else wheel(p,shop,m1,dt);if(wt)H.want=-1;
+  if(m1){if(h&K_X)ly+=1;if(h&K_B)ly-=1;if(h&K_A)lx+=1;if(h&K_Y)lx-=1;if(!shop&&!wt){if(h&K_UP)b|=IN_USE;if(d&K_RIGHT)H.want=next_weapon(me,1);if(d&K_LEFT)b|=IN_RELOAD;if(d&K_DOWN)crouchT=!crouchT;}if(h&K_SELECT)b|=IN_JUMP;}
+  else{lx=p->sx;ly=p->sy;if(h&K_B)b|=IN_JUMP;if(h&K_Y)b|=IN_RELOAD;if(d&K_X)H.want=next_weapon(me,1);if(h&K_ZL)b|=IN_CROUCH;}
+  static bool rl;bool re=b&IN_RELOAD;if(re&&!rl&&can_look(me))look_at_it();rl=re;if(inspT>0){b&=~IN_RELOAD;if(h&(K_R|K_L))inspT=0;}
   if(h&K_R)b|=IN_FIRE;if(h&K_L)b|=IN_AIM;if(crouchT)b|=IN_CROUCH;if(b&IN_JUMP)crouchT=false;
   static float ramp;float mag=sqrtf(lx*lx+ly*ly);ramp=mag>.1f?clampf(ramp+dt*2.6f,.45f,1):.45f;
   float slow=me->scoped?(me->cur==W_STORK?.22f:.55f):1;float sens=(1.3f+S.sens*.38f)*slow*(m1?ramp:.5f+.5f*ramp);
@@ -210,7 +219,7 @@ static void play(const Pad*p,float dt){Player*me=&G.p[0];if(autoin){autoin=false
     if(bi>=0){sens*=.55f;if(mag>.1f||fabsf(p->cx)+fabsf(p->cy)>.3f){V3 t=sub(add(G.p[bi].pos,v3(0,.95f,0)),e);float ty=atan2f(-t.x,-t.z),dy=ty-H.yaw;while(dy>PI)dy-=2*PI;while(dy<-PI)dy+=2*PI;H.yaw+=clampf(dy,-.55f*dt,.55f*dt);}}}
   H.yaw-=lx*sens*dt;H.pitch+=ly*sens*.75f*dt*(S.invert?-1:1);
   if(S.gyro==2||(S.gyro==1&&me->scoped)){H.yaw+=p->gx*slow;H.pitch+=p->gy*slow;}
-  if(p->touchDown){dragging=!shop&&p->tx<202;dx0=p->tx;dy0=p->ty;}if(p->touch&&dragging){float k=(.0035f+S.sens*.0011f)*slow;H.yaw-=(p->tx-dx0)*k;H.pitch-=(p->ty-dy0)*k*(S.invert?-1:1);dx0=p->tx;dy0=p->ty;}if(!p->touch)dragging=false;
+  if(p->touchDown){dragging=!shop&&!wt&&!whTouch&&p->tx<202;dx0=p->tx;dy0=p->ty;}if(p->touch&&dragging){float k=(.0035f+S.sens*.0011f)*slow;H.yaw-=(p->tx-dx0)*k;H.pitch-=(p->ty-dy0)*k*(S.invert?-1:1);dx0=p->tx;dy0=p->ty;}if(!p->touch)dragging=false;
   H.pitch=clampf(H.pitch,-1.4f,1.4f);H.buttons=b;swayx+=(clampf(lx*.02f,-.02f,.02f)-swayx)*.15f;swayy+=(clampf(-ly*.012f,-.02f,.02f)-swayy)*.15f;
   if(!me->alive&&spec&&me->deadT>1.5f&&(d&(K_R|K_A))){int k=spec;for(int j=0;j<G.n;j++){k=(k+1)%G.n;if(k&&G.p[k].alive&&G.p[k].team==me->team){spec=k;break;}}}
   float sp=sqrtf(me->vel.x*me->vel.x+me->vel.z*me->vel.z);if(me->ground&&sp>.5f)bobT+=dt*sp*2.4f;}
@@ -242,7 +251,7 @@ static void online(void){ // follow what the connection does
 bool app_update(const Pad*p,float dt){frames++;T+=dt;menuT=0;net_poll(dt);online();
   for(int i=0;i<160;i++)if(pt[i].life>0){pt[i].t+=dt;if(pt[i].t>=pt[i].life){pt[i].life=0;continue;}if(!pt[i].kind)pt[i].v.y-=9*dt;if(pt[i].kind==2){pt[i].v=mul(pt[i].v,1-2.2f*dt);pt[i].v.y-=2.6f*dt;}pt[i].p=add(pt[i].p,mul(pt[i].v,dt));if(pt[i].p.y<.03f){pt[i].p.y=.03f;pt[i].v=v3(0,0,0);}}
   for(int i=0;i<24;i++)tr[i].t-=dt;for(int i=0;i<48;i++)holes[i].t-=dt;msgT-=dt;hitT-=dt;killT-=dt;shake=shake>0?shake-dt*1.4f:0;
-  talk_step(dt);if(st==ST_GAME)play(p,dt);else menus(p,dt);if(menuT<0)return false;
+  talk_step(dt);calls_step(dt);if(st==ST_GAME)play(p,dt);else menus(p,dt);if(menuT<0)return false;
   bool held=st==ST_PAUSE||(st==ST_OPT&&G.human>=0);if(held&&net_mode){H.mx=H.mz=0;H.buttons=0;H.want=-1;}
   if(net_mode==NET_GUEST&&net_state==NS_GAME&&G.client){net_client(&G,&H,dt);events();}
   else if(!held||net_mode){int k=dt>.024f?2:1;static Event keep[MAXEV];int nk=0;for(int i=0;i<k;i++){game_step(&G,&H,dt/k);for(int j=0;j<G.nev&&nk<MAXEV;j++)keep[nk++]=G.ev[j];H.want=-1;}memcpy(G.ev,keep,nk*sizeof(Event));G.nev=nk;if(G.human>=0)net_after(&G);events();if(G.phase==PH_MATCH&&G.human<0)game_start(&G,5,0,1,7,0);}
@@ -278,7 +287,7 @@ static void hud(Player*p){char b[64];bool me=p==&G.p[0];
   if(G.phase==PH_BUY){color(255,240,200,255);snprintf(b,64,"Round %d  -  %s",G.round,TEAMN[mt]);stext(200,48,b,1,.72f,1);stext(200,74,"Buy gear on the touch screen",0,1,1);}
   else if(G.phase==PH_END){static const char*W[4]={"Everyone on the other side is out","The bomb went off","The bomb was defused","The insurgents ran out of time"};int w=G.winner;box2(80,52,240,52,TEAMC[w][0]*2/3,TEAMC[w][1]*2/3,TEAMC[w][2]*2/3,225);color(255,255,255,255);snprintf(b,64,"%s WIN",TEAMN[w]);text(200,52,b,1,.86f,1);text(200,82,W[G.reason],0,1,1);}
   else if(G.phase==PH_MATCH){int w=G.matchWinner;box2(60,60,280,100,30,31,34,235);color(TEAMC[w][0],TEAMC[w][1]+30,TEAMC[w][2]+30,255);text(200,62,w==mt?"YOU WIN THE MATCH":"MATCH LOST",1,.9f,1);color(255,255,255,255);snprintf(b,64,"%d - %d",G.score[mt],G.score[!mt]);text(200,90,b,1,1,1);snprintf(b,64,"You: %d knockouts, %d outs.  %s",G.p[0].kills,G.p[0].deaths,net_mode==NET_GUEST?"B: leave":"Press A");text(200,132,b,0,1,1);if(w==mt){box2(60,166,280,26,150,104,40,240);color(255,240,200,255);int k=won[0]+won[1]+won[2];char c[64];snprintf(c,64,"You won a %s%s%s crate%s!",won[0]?"skin":"",won[1]?won[0]?won[2]?", a hat":" and a hat":"hat":"",won[2]?won[0]||won[1]?" and a suit":"suit":"",k>1?"s":"");text(200,169,k?c:"No crate left for you: you have it all!",0,1,1);}}
-  else if(msgT>0){color(255,240,200,(int)(255*clampf(msgT*2,0,1)));stext(200,48,msg,0,1.15f,1);}
+  else if(msgT>0&&(whl<=0||whT<.13f)){color(255,240,200,(int)(255*clampf(msgT*2,0,1)));stext(200,48,msg,0,1.15f,1);}
   talk_hud();}
 static void texq(float x,float y,float w,float h,int t,int a){flush2();Vtx v[6];static const int o[6]={0,1,2,0,2,3};float X[4]={x,x+w,x+w,x},Y[4]={y,y,y+h,y+h},U[4]={0,1,1,0},V_[4]={0,0,h/w,h/w};for(int i=0;i<6;i++){int k=o[i];v[i]=(Vtx){X[k],Y[k],0,U[k],V_[k],a,a,a,255};}gfx_dyn(v,6,t,0,F_NOTEST|F_NOWRITE);}
 static void grad(float x0,float y0,float x1,float y1,int a,int b){int s=nq;rect(x0,y0,x1-x0,y1-y0);for(int i=s;i<nq;i++){int c=q2[i].y>y0+.5f?b:a;q2[i].r=c;q2[i].g=c+1;q2[i].b=c+3;q2[i].a=255;}}
@@ -296,7 +305,7 @@ void app_top(float eyeSide){(void)eyeSide;
   if(ing){Player*p=&G.p[0];int hide=0;
     if(p->alive||p->deadT<1.5f){float dy=p->alive?0:clampf(p->deadT*2.5f,0,1)*1.05f;float z=p->scoped?20:62;static float fz=62;fz+=(z-fz)*.35f;app_depth=p->scoped&&p->cur==W_STORK?0:1;setcam(add(add(p->pos,net_smooth()),v3(fr(shake*.05f),fmaxf(eye_h(p)-dy,.22f)+fr(shake*.05f),fr(shake*.05f))),p->yaw,p->pitch+p->kick*.75f,fz*PI/180);if(!p->alive)hide=0;}
     else{app_depth=1;if(spec<1||!G.p[spec].alive||G.p[spec].team!=p->team)for(int i=1;i<G.n;i++)if(G.p[i].alive&&G.p[i].team==p->team){spec=i;break;}Player*q=&G.p[spec>0&&spec<G.n?spec:1];hide=-1;V3 at=add(q->pos,v3(0,1.55f,0)),bk=mul(fwd(q->yaw,-.12f),-1);float d=ray_world(at,bk,2.6f,0)-.25f;if(d<.3f)d=.3f;setcam(add(at,mul(bk,d)),q->yaw,-.12f,62*PI/180);}
-    world(hide);if(p->alive)viewmodel(p);fx();snowfall();gfx_2d();hud(p);
+    world(hide);if(p->alive)viewmodel(p);fx();snowfall();gfx_2d();ping_world();hud(p);wheel_top();if(inspT>.3f&&p->alive){int c=p->cur,k=p->skin[c];float a=fminf(1,fminf(inspT-.3f,INSP-inspT)*4);char n[64];snprintf(n,64,k?"%s, %s":"%s",c?WD[c].name:KNAME[p->look.knife],SKN[k]);float w=tw(n,0,1.05f)+24;box2(200-w/2,186,w,22,30,31,34,a*225);color(255,206,90,a*255);text(200,188,n,0,1.05f,1);}
     if(!p->alive&&p->deadT>1.5f&&G.phase<PH_END){char b[48];snprintf(b,48,"Watching %s   (R: next)",pname(&G,spec));color(255,255,255,255);stext(200,190,b,0,1,1);}
     if(st!=ST_GAME){color(10,14,20,150);rect(-4,0,408,240);color(255,240,200,255);stext(200,96,"PAUSED",1,1.2f,1);}
     flush2();return;}
@@ -336,7 +345,7 @@ void app_bottom(void){gfx_2d();color(255,255,255,255);grad(0,0,320,240,78,30);ch
       else{button(20,30,280,31,true,net_mode==NET_GUEST&&net_state==NS_LOBBY?"Leave the room":"Cancel",0);if(net_state==NS_LOBBY){snprintf(b,64,"%s, %d on %d, first to %d",MAPN[net_setup.map%3],net_setup.per,net_setup.per,net_setup.first);color(255,255,255,255);text(160,96,b,0,1.05f,1);snprintf(b,64,"%s bots, friends %s",KK[net_setup.skill%3],net_setup.split?"split up":"on one team");text(160,118,b,0,1.05f,1);color(170,180,194,255);text(160,150,"The host starts the match",0,1,1);}}}break;
     case ST_SKINS:case ST_BOXES:case ST_CRATE:skinsbottom();break;
     case ST_OPT:{static const char*GY[3]={"off","while scoped","always"};title_("Options");static const char*LN[4]={"all lines","now and then","only my PAL","nothing"};snprintf(b,64,"%d",S.sens);const char*A[NOPT][2]={{"Look with",S.mode?"A B X Y":"C-Stick"},{"Look speed",b},{"Tilt to aim",GY[S.gyro]},{"Flip up and down",S.invert?"on":"off"},{"Aim help",S.assist?"on":"off"},{"Menu music",S.music?"on":"off"},{"What PALs say",LN[S.lines&3]},{"Voices",S.novoice?"off":"on"},{"The others wear",S.plain?"combat uniforms":"what they like"},{"Done",0}};for(int i=0;i<NOPT;i++)button(20,30+i*20.5f,280,19,sel==i,A[i][0],A[i][1]);}break;
-    case ST_HELP:{title_("How to play");static const char*A[2][11]={{"Circle Pad: move       C-Stick or touch: look","R: fire    L: scope (M24)    Y: reload    X: swap gun","B: jump    ZL: crouch    D-pad down: stay low","A (hold): plant or defuse, take a gun","ZR, D-pad left/right: throwables    up: knife","SELECT: shop    START: pause",0},{"Circle Pad: move       A B X Y or touch: look","R: fire    L: scope (M24)    SELECT: jump","D-pad up (hold): plant or defuse","D-pad right: swap gun    left: reload","D-pad down: crouch    START: pause","Throwables and shop: touch screen",0}};color(255,255,255,255);for(int i=0;i<6;i++)text(160,30+i*18,A[S.mode][i],0,.92f,1);color(250,206,90,255);text(160,146,"Insurgents plant one bomb on a pad and guard it.",0,.92f,1);text(160,164,"Infidels stop them, or defuse it in time.",0,.92f,1);text(160,182,"Win matches for crates: skins, knives, hats, suits.",0,.92f,1);color(170,180,194,255);text(160,212,"Press B or touch to go back",0,1,1);}break;
+    case ST_HELP:{title_("How to play");static const char*A[2][11]={{"Circle Pad: move       C-Stick or touch: look","R: fire    L: scope (M24)    X: swap gun or knife","Y: reload, or look at a full gun or a knife","B: jump    ZL: crouch    ZR: throwables","A (hold): plant or defuse    D-pad: call out","SELECT: shop    START: pause",0},{"Circle Pad: move       A B X Y or touch: look","R: fire    L: scope (M24)    SELECT: jump","D-pad up (hold): plant or defuse","D-pad right: swap gun    left: reload","D-pad down: crouch    START: pause","Touch screen: throwables, shop, callouts",0}};color(255,255,255,255);for(int i=0;i<6;i++)text(160,30+i*18,A[S.mode][i],0,.92f,1);color(250,206,90,255);text(160,146,"Insurgents plant one bomb on a pad and guard it.",0,.92f,1);text(160,164,"Infidels stop them, or defuse it in time.",0,.92f,1);text(160,182,"Win matches for crates: skins, knives, hats, suits.",0,.92f,1);color(170,180,194,255);text(160,212,"Press B or touch to go back",0,1,1);}break;
     case ST_PAUSE:title_(net_mode?"The match goes on!":"Paused");button(20,30,280,31,sel==0,"Keep playing",0);button(20,64,280,31,sel==1,"Options",0);button(20,98,280,31,sel==2,"Leave the match",0);break;
     default:{Player*me=&G.p[0];bool shop=shopOpen&&can_buy(&G,0,W_POPPER)!=1;
       if(shop){color(250,206,90,255);snprintf(b,64,"%d caps",me->money);text(8,0,b,1,.8f,0);color(180,190,204,255);snprintf(b,64,"%ds",(int)ceilf(G.phase==PH_BUY?G.clock:G.clock-85));text(312,6,b,0,1,2);
@@ -350,15 +359,18 @@ void app_bottom(void){gfx_2d();color(255,255,255,255);grad(0,0,320,240,78,30);ch
       for(int i=0;i<6;i++)if(G.smoke[i].on){color(220,224,230,130);disc(ox+G.smoke[i].pos.x*k,oz+G.smoke[i].pos.z*k,6);}
             for(int i=G.n-1;i>=0;i--){Player*q=&G.p[i];if(!q->alive)continue;bool fr_=q->team==me->team;if(!fr_){bool seen=false;for(int j=0;j<G.n&&!seen;j++)seen=G.p[j].team==me->team&&G.p[j].alive&&(j?G.p[j].target==i:dot(norm(sub(q->pos,me->pos)),fwd(me->yaw,0))>.75f&&los(&G,v3(me->pos.x,me->pos.y+1.4f,me->pos.z),add(q->pos,v3(0,1.2f,0)),true));if(!seen)continue;}
         float x=ox+q->pos.x*k,y=oz+q->pos.z*k;V3 f=fwd(q->yaw,0);const uint8_t*c=BANDC[q->band%NBAND];bool lv=game_map&&fabsf(q->pos.y-me->pos.y)>2.5f;float rr=i==0?4.2f:lv?2.4f:3.6f;if(fr_){if(i==0)color(255,255,255,255);else color(12,14,18,255);disc(x,y,rr+(i?1:1.6f));line2(x,y,x+f.x*(i?9.5f:11),y+f.z*(i?9.5f:11),i?3.4f:4.2f);color(c[0],c[1],c[2],255);line2(x,y,x+f.x*8.5f,y+f.z*8.5f,1.8f);}else color(255,60,50,255);disc(x,y,fr_?rr:3);}
+      ping_map(ox,oz,k);
       // the bomb: the attackers always see it, with whoever carries it; the others only once it is planted
       if(G.planted||me->team==RUSTLER){bool lie=G.planted||G.kegDown;if(lie||(G.carrier>=0&&G.p[G.carrier].alive)){V3 q=lie?G.keg:G.p[G.carrier].pos;float x=ox+q.x*k,y=oz+q.z*k;if(lie){float w=fmodf(G.time*1.4f,1);color(255,70,50,(int)(200*(1-w)));disc(x,y,5+w*9);}else{x+=7;y-=7;}bombicon(x,y,lie?1.25f:1);}}
       for(int i=0;i<6;i++){int w=i==0?me->primary:i==1?me->pistol:i==2?W_SPANNER:W_POPPER+i-3;bool has=i==2||(i<3?w>0:me->nades[i-3]>0);float y=4+i*26;if(has&&me->cur==w)box2(204,y,112,24,232,150,56,255);else box2(204,y,112,24,has?84:44,has?87:46,has?93:50,255);if(i==0&&!w){color(110,120,134,255);text(212,y+3,"no main gun",0,.92f,0);continue;}color(255,255,255,has?255:90);text(212,y+3,i==2?KNAME[me->look.knife]:WD[w].name,0,1,0);if(i<2)icon(w,280,y+7,1);else if(i>2){snprintf(b,64,"x%d",me->nades[i-3]);text(308,y+3,b,0,1,2);}}
-      button(204,162,112,24,false,"Reload",0);if(can_buy(&G,0,W_POPPER)!=1)button(204,188,112,24,true,"Shop",0);else{color(120,130,144,255);text(260,192,"Drag on the map",0,.86f,1);text(260,206,"to look around",0,.86f,1);}
-      for(int t=0;t<2;t++){int tm=t?!me->team:me->team;float x=4+t*100;box2(x,160,96,76,TEAMC[tm][0]/4,TEAMC[tm][1]/4,TEAMC[tm][2]/4,255);int n=0;for(int i=0;i<G.n;i++)if(G.p[i].team==tm){color(255,255,255,G.p[i].alive?255:110);text(x+(t?5:15),160+n*14.4f,G.p[i].look.name,0,.8f,0);if(!t){const uint8_t*c=BANDC[G.p[i].band%NBAND];color(c[0],c[1],c[2],G.p[i].alive?255:110);disc(x+8,168+n*14.4f,3.6f);color(255,255,255,G.p[i].alive?255:110);}snprintf(b,64,"%d/%d",G.p[i].kills,G.p[i].deaths);text(x+92,160+n*14.4f,b,0,.8f,2);n++;}}}}
+      button(204,162,112,24,false,can_look(me)?"Look at it":"Reload",0);if(can_buy(&G,0,W_POPPER)!=1)button(204,188,112,24,true,"Shop",0);else{color(120,130,144,255);text(260,192,"Drag on the map",0,.86f,1);}button(204,214,112,24,false,"Callouts",0);
+      for(int t=0;t<2;t++){int tm=t?!me->team:me->team;float x=4+t*100;box2(x,160,96,76,TEAMC[tm][0]/4,TEAMC[tm][1]/4,TEAMC[tm][2]/4,255);int n=0;for(int i=0;i<G.n;i++)if(G.p[i].team==tm){color(255,255,255,G.p[i].alive?255:110);text(x+(t?5:15),160+n*14.4f,G.p[i].look.name,0,.8f,0);if(!t){const uint8_t*c=BANDC[G.p[i].band%NBAND];color(c[0],c[1],c[2],G.p[i].alive?255:110);disc(x+8,168+n*14.4f,3.6f);color(255,255,255,G.p[i].alive?255:110);}snprintf(b,64,"%d/%d",G.p[i].kills,G.p[i].deaths);text(x+92,160+n*14.4f,b,0,.8f,2);n++;}}if(whTouch)wheel_bottom();}}
   flush2();}
 #ifndef __3DS__
-void app_cheat(int n){if(n==-2){S.owned=S.hats=0;S.suits=S.knives=0;S.wins=S.crates[0]=S.crates[1]=S.crates[2]=0;}else if(n<0){S.owned=0x1ffffe;S.suits=S.knives=~0u;S.hats=~0ull;S.paint[W_STEADY]=3;S.paint[W_STORK]=1;S.paint[W_PIP]=2;S.paint[W_ZIPPER]=14;}else S.crates[0]=S.crates[1]=S.crates[2]=n;}
+void app_cheat(int n){if(n==-2){S.owned=S.hats=0;S.suits=S.knives=0;S.wins=S.crates[0]=S.crates[1]=S.crates[2]=0;}else if(n<0){S.owned=0xffffffe;S.suits=S.knives=~0u;S.hats=~0ull;S.paint[W_STEADY]=3;S.paint[W_STORK]=1;S.paint[W_PIP]=2;S.paint[W_ZIPPER]=14;}else S.crates[0]=S.crates[1]=S.crates[2]=n;}
 void app_name(const char*n){snprintf(ME->name,11,"%s",n);S.per=5;}
+void app_call(int k){callout(k);}
+void app_paint(int w,int k){S.paint[w]=k;}
 void app_dress(int wear,int style,int knife){ME->wear=wear;if(wear){ME->out[wear-1].style=style;if(style>=NPLAIN){int h=suit_hat(style);ME->top=h;suit_color(ME,wear-1);}}ME->knife=knife;}
 void app_auto(int on){if(on&&G.p[0].alive&&G.p[0].planned>=0){Player*p=&G.p[0];static int r;if(G.round!=r){r=G.round;p->planned=0;p->pathN=0;p->primary?0:buy(p->team==RUSTLER?W_CLATTER:W_STEADY)||buy(W_ZIPPER);}int s=G.skill;G.skill=1;G.p[0].planned?0:(G.p[0].goal.x=0);game_think(&G,0,1/60.f);G.skill=s;H=p->in;if(getenv("NET_AIM")){int b=-1;float bd=99;V3 e=add(p->pos,v3(0,eye_h(p),0));for(int i=1;i<G.n;i++)if(G.p[i].alive&&G.p[i].team!=p->team){V3 h=add(G.p[i].pos,v3(0,eye_h(&G.p[i])-.15f,0));float l=len(sub(h,e));if(l<bd&&los(&G,e,h,true)){bd=l;b=i;}}if(b>=0){V3 d=sub(add(G.p[b].pos,v3(0,eye_h(&G.p[b])-.15f,0)),e);H.yaw=atan2f(-d.x,-d.z);H.pitch=atan2f(d.y,hypotf(d.x,d.z))-p->kick*.75f;H.mx=H.mz=0;H.want=-1;H.buttons=frames%14<4?IN_FIRE:0;}}autoin=true;}}
 void app_map(int m){S.map=m;}

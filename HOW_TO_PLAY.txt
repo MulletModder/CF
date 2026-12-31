@@ -39,15 +39,27 @@ C-Stick      look                    A B X Y      look
 R / L        fire / M24 scope        R / L        fire / M24 scope
 A (hold)     plant or defuse         D-pad up     plant or defuse     (hold)
 B            jump                    SELECT       jump
-X            swap gun                D-pad right  swap gun
-Y            reload                  D-pad left   reload
+X            swap gun or knife       D-pad right  swap gun or knife
+Y            reload, or look at it   D-pad left   reload, or look at it
 ZL           crouch                  D-pad down   crouch on/off
 ZR           throwables              touch screen throwables and shop
 SELECT       shop                    START        pause
-D-pad up     knife or wrench         D-pad right  the same, when you have only one gun
+D-pad        callouts                touch screen callouts
 Everyone on your team wears a bandana in their own color and has the same color on the map.
 Insurgents always see the bomb on the map. Infidels see it once it is planted.
 You can also drag on the map to look around. Options has look speed, tilt to aim and aim help.
+
+CALLOUTS
+Hold a direction on the D-pad and a wheel opens. Let go to call it out. A quick tap calls it right away, and R cancels.
+  up  Go, go, go!       up right    Enemy here!    right  To pad 2!    down right  Need help!
+  down  Hold here!      down left   Nice one!      left   To pad 1!    up left     Follow me!
+On an older 3DS, touch "Callouts" and tap one, or pick it with the D-pad.
+Only your team hears it. The place shows up on their map, and "Enemy here!" marks the spot you look at.
+Bots answer: two come along for "Follow me!", two run over for "Need help!", and the others go where you send them.
+
+LOOKING AT YOUR GUN OR KNIFE
+Press reload when there is nothing to reload, or with a knife or wrench in hand. Your PAL holds it up and turns it
+around, so you can see the skin. Nobody talks meanwhile; callouts wait until you are done. Shooting, scoping or swapping stops it.
 
 YOUR PALS (Personal Artillery Losers)
 You can have six. "Your PALs" is where you make them, dress them and choose who plays.
@@ -65,6 +77,8 @@ CRATES
 Every match you win gives a skin crate. Every 5th win also gives a hat crate, and every 10th win a suit crate.
 Open them in "Crates". You never get the same thing twice, and nothing costs money.
 - 20 gun skins: 3 rare, 7 camos and 10 wraps. A skin works on every gun and on the knives.
+- 7 more skins just for knives: Damascus, Sunset, Northern lights, Ruby, Galaxy, Frost and Icebreaker.
+  They turn up once you have your first knife.
 - 8 knives, which hide in skin crates. You find one in the tenth skin crate at the latest.
   A knife replaces your wrench and hits just as hard. Choose it with Y in "Gun skins and knives", on the first page.
 - 17 hats and 18 whole suits for your PALs.

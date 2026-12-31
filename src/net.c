@@ -154,7 +154,7 @@ static void seat(Game*g,Peer*q,bool fresh){q->slot=-1;int want=g->p[0].team;if(n
 static void leave(Peer*q){if(playing&&q->slot>0){Player*p=&HG->p[q->slot];p->isBot=true;p->remote=false;p->planned=0;p->pathN=0;p->target=-1;}q->on=false;rosVer++;}
 static void remotes(Game*g,float dt){hh=(hh+1)%40;hist[hh].t=g->time;for(int i=0;i<g->n;i++){hist[hh].p[i]=g->p[i].pos;hist[hh].c[i]=g->p[i].crouch;}
   for(int k=0;k<NPEER;k++){Peer*q=&pe[k];if(!q->on||q->slot<0)continue;q->bank=fminf(q->bank+dt*(q->got-q->done>8?1.6f:1),.6f);if(q->got-q->done>45)q->bank=fmaxf(q->bank,.3f);bool any=false;
-    while(q->done<q->got){Cmd*c=&q->q[(q->done+1)%64];if(c->seq!=q->done+1){q->done++;continue;}float d=c->dt*.001f;if(q->bank<d-.05f)break;q->bank-=d;q->done++;any=true;Input in=cin(c);if(c->buy)game_buy(g,q->slot,c->buy);
+    while(q->done<q->got){Cmd*c=&q->q[(q->done+1)%64];if(c->seq!=q->done+1){q->done++;continue;}float d=c->dt*.001f;if(q->bank<d-.05f)break;q->bank-=d;q->done++;any=true;Input in=cin(c);if(c->buy>=BUY_CALL)game_call(g,q->slot,c->buy-BUY_CALL);else if(c->buy)game_buy(g,q->slot,c->buy);
       bool fire=(c->buttons&IN_FIRE)&&g->phase!=PH_BUY;V3 sp[MAXP];float sc[MAXP];
       if(fire){float t=clampf(q->view,g->time-.6f,g->time);int a=hh;for(int s=0;s<38;s++){int o=(a+39)%40;if(hist[o].t<=0||hist[o].t>hist[a].t||hist[a].t<=t)break;a=o;}for(int i=0;i<g->n;i++){sp[i]=g->p[i].pos;sc[i]=g->p[i].crouch;if(i!=q->slot){g->p[i].pos=hist[a].p[i];g->p[i].crouch=hist[a].c[i];}}} // aim at what that player saw
       game_act(g,q->slot,&in,d,false);
@@ -175,7 +175,7 @@ static void snapshot(Peer*q,bool slow){Game*g=HG;Buf b=pk('S');w32(&b,++pseq);w8
   uint32_t f=q->evAck;if(evHead-f>200)f=evHead-200;n=evHead-f;if(n>26)n=26;w32(&b,f);w8(&b,n);for(int i=0;i<n;i++){NEv*e=&evs[(f+i)%256];w8(&b,e->type);w8(&b,e->a);w8(&b,e->b);w8(&b,(e->w&31)|(e->x?32:0));wv(&b,e->p);if(e->type==EV_IMPACT)w8(&b,norm6(e->q));else if(e->type==EV_SHOT||e->type==EV_HIT)wv(&b,e->q);}
   out(&b,&q->a);}
 static void hostin(Buf*b,int ty,const Addr*from){
-  if(ty=='J'){if(r8(b)!=VERSION)return;uint32_t id=r32(b);Look l;uint8_t pa[W_POPPER];rn(b,&l,sizeof l);rn(b,pa,W_POPPER);if(b->bad)return;clean(&l);for(int i=0;i<W_POPPER;i++)if(pa[i]>=NSKIN)pa[i]=0;Peer*q=0;for(int i=0;i<NPEER;i++)if(pe[i].on&&pe[i].id==id)q=&pe[i];
+  if(ty=='J'){if(r8(b)!=VERSION)return;uint32_t id=r32(b);Look l;uint8_t pa[W_POPPER];rn(b,&l,sizeof l);rn(b,pa,W_POPPER);if(b->bad)return;clean(&l);for(int i=0;i<W_POPPER;i++)pa[i]=SKIN_OK(i,pa[i]);Peer*q=0;for(int i=0;i<NPEER;i++)if(pe[i].on&&pe[i].id==id)q=&pe[i];
     int room=0;if(playing)for(int i=1;i<HG->n;i++)room+=HG->p[i].isBot;else{room=net_setup.per*2-1;for(int i=0;i<NPEER;i++)room-=pe[i].on;}
     int fars=0;for(int i=0;i<NPEER;i++)fars+=pe[i].on&&far_(&pe[i].a);if(far_(from)&&fars>=NET_FAR)room=0; // the public brokers are free: keep it light
     if(!q&&room>0)for(int i=0;i<NPEER;i++)if(!pe[i].on){q=&pe[i];memset(q,0,sizeof*q);q->on=true;q->id=id;q->look=l;memcpy(q->paint,pa,W_POPPER);q->slot=-1;q->a=*from;q->last=now;if(playing){seat(HG,q,false);if(q->slot<0){q->on=false;q=0;}}break;}
@@ -184,7 +184,7 @@ static void hostin(Buf*b,int ty,const Addr*from){
   if(ty=='K'||ty=='C'){uint32_t id=r32(b);if(b->bad)return;if(!q)for(int i=0;i<NPEER;i++)if(pe[i].on&&pe[i].id==id){q=&pe[i];q->a=*from;}if(!q||q->id!=id)return;q->last=now;if(far_(from))q->a=*from;}
   if(!q)return;if(ty=='Q'){leave(q);return;}
   if(ty=='C'&&playing&&q->slot>0){int m=r8(b);uint32_t ev=r32(b);int ra=r8(b);float view=rf(b);uint32_t last=r32(b);int n=r8(b);if(b->bad||m!=mid)return;if(ev-q->evAck<=evHead-q->evAck)q->evAck=ev;q->rosAck=ra;if(last-q->got>600&&last!=q->got&&(int32_t)(last-q->got)<0)return;
-    for(int i=0;i<n;i++){Cmd c;c.seq=last-n+1+i;c.dt=r8(b);c.want=r8(b);c.buy=r8(b);c.buttons=r8(b);c.mx=r8(b);c.mz=r8(b);c.yaw=r16(b);c.pitch=r16(b);if(b->bad)return;if((int32_t)(c.seq-q->got)<=0)continue;if(c.dt>50)c.dt=50;if(c.want!=255&&c.want>=W_COUNT)c.want=255;if(c.buy>=BUY_COUNT)c.buy=0;if(c.seq-q->done>60)q->done=c.seq-60;q->q[c.seq%64]=c;}
+    for(int i=0;i<n;i++){Cmd c;c.seq=last-n+1+i;c.dt=r8(b);c.want=r8(b);c.buy=r8(b);c.buttons=r8(b);c.mx=r8(b);c.mz=r8(b);c.yaw=r16(b);c.pitch=r16(b);if(b->bad)return;if((int32_t)(c.seq-q->got)<=0)continue;if(c.dt>50)c.dt=50;if(c.want!=255&&c.want>=W_COUNT)c.want=255;if(c.buy>=BUY_COUNT&&(c.buy<BUY_CALL||c.buy>=BUY_CALL+NCALL))c.buy=0;if(c.seq-q->done>60)q->done=c.seq-60;q->q[c.seq%64]=c;}
 #ifdef NETSTATS
     st_rx();
 #endif
@@ -210,16 +210,16 @@ static void snapin(Buf*b){uint32_t s=r32(b);if((int32_t)(s-pseq)<=0)return;int m
   float d=t-now-off;if(!synced||fabsf(d)>.3f){off=t-now;synced=true;}else off+=d*(d>0?.10f:.04f);
   for(int k=0;k<g->n;k++){Player*p=&g->p[mp(k)];p->band=k/2%NBAND;int fl=r8(b);V3 pos=rv(b);float yaw=r16(b)/A16,pi=(int8_t)r8(b)/80.f;p->hp=r8(b);p->armor=r8(b);bool was=p->alive;p->alive=fl&1;p->ground=fl>>1&1;p->isBot=fl>>2&1;p->team=fl>>3&1;p->scoped=fl>>4&1;p->kit=fl>>5&1;int cur=(int8_t)r8(b),pr=r8(b),ps=r8(b),sk=r8(b);if(cur<0||cur>=W_COUNT)cur=0;if(pr>=W_POPPER)pr=0;if(ps>=W_POPPER)ps=0;float cr=r8(b)/200.f,ki=r8(b)/1000.f;p->kills=r8(b);p->deaths=r8(b);int tg=mps(r8(b));p->target=tg>=MAXP?-1:tg;float ut=r8(b)/20.f;
     if(was&&!p->alive)p->deadT=0;if(k==slot){own.cur=cur;own.pri=pr;own.pis=ps;own.alive=p->alive;own.ground=p->ground;own.kit=p->kit;own.scoped=p->scoped;continue;}
-    p->cur=cur;p->primary=pr;p->pistol=ps;if(cur<W_POPPER)p->skin[cur]=sk<NSKIN?sk:0;p->kick=ki;p->useT=ut;Samp*q=&ring[mp(k)][rn_[mp(k)]++%16];*q=(Samp){t,pos,yaw,pi,cr};}
-  own.pos.x=rf(b);own.pos.y=rf(b);own.pos.z=rf(b);own.vel.x=rf(b);own.vel.y=rf(b);own.vel.z=rf(b);own.nf=rf(b);own.rl=rf(b);own.sw=rf(b);own.ki=rf(b);own.cr=rf(b);own.bl=rf(b);own.us=rf(b);own.sp=rf(b);own.hp=rf(b);own.ar=rf(b);own.money=(uint16_t)r16(b);own.pb=r8(b);for(int i=0;i<W_POPPER;i++){own.am[i]=r8(b);own.re[i]=r8(b);own.sk[i]=r8(b)%NSKIN;}for(int i=0;i<3;i++)own.na[i]=r8(b);if(b->bad)return;own.fresh=true;cack=ack;
+    p->cur=cur;p->primary=pr;p->pistol=ps;if(cur<W_POPPER)p->skin[cur]=SKIN_OK(cur,sk);p->kick=ki;p->useT=ut;Samp*q=&ring[mp(k)][rn_[mp(k)]++%16];*q=(Samp){t,pos,yaw,pi,cr};}
+  own.pos.x=rf(b);own.pos.y=rf(b);own.pos.z=rf(b);own.vel.x=rf(b);own.vel.y=rf(b);own.vel.z=rf(b);own.nf=rf(b);own.rl=rf(b);own.sw=rf(b);own.ki=rf(b);own.cr=rf(b);own.bl=rf(b);own.us=rf(b);own.sp=rf(b);own.hp=rf(b);own.ar=rf(b);own.money=(uint16_t)r16(b);own.pb=r8(b);for(int i=0;i<W_POPPER;i++){own.am[i]=r8(b);own.re[i]=r8(b);int s_=r8(b);own.sk[i]=SKIN_OK(i,s_);}for(int i=0;i<3;i++)own.na[i]=r8(b);if(b->bad)return;own.fresh=true;cack=ack;
   for(int i=0;i<16;i++)g->nade[i].on=false;int n=r8(b);while(n-->0&&!b->bad){int i=r8(b)&15;int ty=r8(b);g->nade[i].type=ty<W_COUNT?ty:W_POPPER;g->nade[i].pos=rv(b);g->nade[i].vel=rv(b);g->nade[i].on=true;}
   for(int i=0;i<6;i++)g->smoke[i].on=false;n=r8(b);while(n-->0&&!b->bad){int i=r8(b)%6;g->smoke[i].t=rf(b);g->smoke[i].pos=rv(b);g->smoke[i].on=true;}
   if(r8(b)){for(int i=0;i<16;i++)g->drop[i].on=false;n=r8(b);while(n-->0&&!b->bad){Drop*q=&g->drop[r8(b)&15];q->w=r8(b)%W_COUNT;q->skin=r8(b)%NSKIN;q->pos=rv(b);q->on=true;}
     for(int i=0;i<NCHICK;i++){Chick*c=&g->chick[i];int fl_=r8(b);V3 p=rv(b);float y=(int8_t)r8(b)/40.f;bool g0=c->gone>0;c->gone=fl_&1;c->panic=fl_>>1&1;c->wait=fl_>>2&1;c->col=fl_>>3&3;if(g0||len(sub(p,c->pos))>2.5f)c->pos=p;c->hit=p;c->yawto=y;}}
   uint32_t ef=r32(b);n=r8(b);if(evNext==0||(int32_t)(ef-evNext)>0)evNext=ef;
   for(int i=0;i<n;i++){Event e;memset(&e,0,sizeof e);e.type=r8(b);e.a=(int8_t)r8(b);e.b=(int8_t)r8(b);int w=r8(b);e.w=w&31;e.x=w>>5&1;e.p=rv(b);if(e.type==EV_IMPACT){static const V3 N6[6]={{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};e.q=N6[r8(b)%6];}else if(e.type==EV_SHOT||e.type==EV_HIT)e.q=rv(b);if(b->bad)return;if((int32_t)(ef+i-evNext)<0)continue;evNext=ef+i+1;
-    int y=e.type;if(y==EV_SHOT||y==EV_STEP||y==EV_RELOAD||y==EV_PLANT||y==EV_DEFUSE||y==EV_EMPTY||y==EV_SWAP||y==EV_BUY||y==EV_IMPACT||y==EV_KEG||y==EV_HIT||y==EV_KILL||y==EV_POP||y==EV_SMOKE||y==EV_FLASH)e.a=e.a<0?e.a:mp(e.a);if(y==EV_HIT||y==EV_KILL)e.b=mp(e.b);
-    if(e.a>=MAXP||(y==EV_KILL||y==EV_HIT?(e.b<0||e.b>=MAXP):0)||e.w>=BUY_COUNT||y>EV_FEATHER)continue;
+    int y=e.type;if(y==EV_SHOT||y==EV_STEP||y==EV_RELOAD||y==EV_PLANT||y==EV_DEFUSE||y==EV_EMPTY||y==EV_SWAP||y==EV_BUY||y==EV_IMPACT||y==EV_KEG||y==EV_HIT||y==EV_KILL||y==EV_POP||y==EV_SMOKE||y==EV_FLASH||y==EV_CALL)e.a=e.a<0?e.a:mp(e.a);if(y==EV_HIT||y==EV_KILL)e.b=mp(e.b);
+    if(e.a>=MAXP||(y==EV_KILL||y==EV_HIT?(e.b<0||e.b>=MAXP):0)||e.w>=BUY_COUNT||y>EV_CALL)continue;
     bool mine=e.a==0&&(y==EV_SHOT||y==EV_STEP||y==EV_RELOAD||y==EV_EMPTY||y==EV_SWAP||y==EV_IMPACT||((y==EV_PLANT||y==EV_DEFUSE)&&!e.b));if(mine)continue; // this console already showed those
     if(y==EV_WIN||y==EV_LOSE)e.type=e.a==g->p[0].team?EV_WIN:EV_LOSE;
     if(nevq<128)evq[nevq++]=e;}}

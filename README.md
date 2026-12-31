@@ -13,7 +13,9 @@ See who is waiting for a match: [open rooms](https://mulletmodder.github.io/CF/)
 - Two maps: Mesa, a sunny warehouse yard, and Aurora, an old icebreaker stranded in the Arctic
 - A list of open rooms, in the game and on the web, for hosts who switch it on
 - Six PALs of your own, with faces, hair, hats, clothes, things to say and codes to share. PAL codes work in PAL Sports too
-- Crates for the matches you win: 20 gun skins, 8 knives, 17 hats and 18 suits. No real money
+- A callout wheel on the D-pad: your team hears you, and bots answer and do it
+- Look at your gun or knife from both sides, with its skin
+- Crates for the matches you win: 20 gun skins, 8 knives, 7 knife skins, 17 hats and 18 suits. No real money
 - A bandana color for every player on your team, with the same color on the map
 - Chickens
 

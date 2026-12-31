@@ -132,7 +132,7 @@ static bool findpath(Game*g,Player*p,V3 to,int flavour){
 // ---------------------------------------------------------------- items
 bool have(const Player*p,int w){return w==W_SPANNER||w==p->primary||w==p->pistol||(w>=W_POPPER&&w<W_COUNT&&p->nades[w-W_POPPER]>0);}
 static void sel(Game*g,int i,int w){Player*p=&g->p[i];if(w<0||w>=W_COUNT||w==p->cur||!have(p,w))return;p->cur=w;p->swap=.45f;p->reload=0;p->scoped=false;emit(g,EV_SWAP,i,0,w,p->pos,p->pos);}
-int next_weapon(const Player*p,int dir){static const int order[]={W_STEADY,W_CLATTER,W_STORK,W_BARNDOOR,W_ZIPPER,W_THUMPER,W_PIP,W_SPANNER};int at=0;for(int i=0;i<8;i++)if(order[i]==p->cur)at=i;if(p->cur>=W_POPPER)at=dir>0?7:0;for(int k=0;k<8;k++){at=(at+dir+8)%8;if(have(p,order[at])&&order[at]!=0&&order[at]!=p->cur)return order[at];}return W_SPANNER;} // with one gun only, the other thing is the wrench or knife
+int next_weapon(const Player*p,int dir){static const int order[]={W_STEADY,W_CLATTER,W_STORK,W_BARNDOOR,W_ZIPPER,W_THUMPER,W_PIP,W_SPANNER};int at=0;for(int i=0;i<8;i++)if(order[i]==p->cur)at=i;if(p->cur>=W_POPPER)at=dir>0?7:0;for(int k=0;k<8;k++){at=(at+dir+8)%8;if(have(p,order[at])&&order[at]!=p->cur)return order[at];}return W_SPANNER;}
 static void give(Player*p,int w){if(w>=W_POPPER){p->nades[w-W_POPPER]++;return;}if(w>=W_ZIPPER)p->primary=w;else p->pistol=w;p->ammo[w]=WD[w].mag;p->res[w]=WD[w].reserve;p->skin[w]=p->paint[w];}
 static void drop(Game*g,Player*p,int w){if(w<=0||g->client)return;for(int i=0;i<16;i++)if(!g->drop[i].on){Drop*d=&g->drop[i];d->on=true;d->w=w;d->skin=p->skin[w];d->ammo=p->ammo[w];d->res=p->res[w];V3 f=fwd(p->yaw,0);d->pos=add(p->pos,mul(f,p->alive?.8f:0));if(overlap(d->pos,.3f,.2f))d->pos=p->pos;d->pos.y=floor_at(d->pos,.1f,d->pos.y+.3f);return;}}
 static bool in_spawn(Game*g,int i){V3 q=g->p[i].pos;const float*z=D_->zone[g->p[i].team];return q.y<2&&q.x>z[0]&&q.z>z[1]&&q.x<z[2]&&q.z<z[3];}
@@ -240,7 +240,7 @@ static void act(Game*g,int i,float dt){Player*p=&g->p[i];Input*in=&p->in;
   bool use=false;
   if((b&IN_USE)&&p->ground){
     if(g->phase==PH_LIVE&&g->carrier==i&&in_pad(p->pos)>=0){use=true;if(p->useT<=0)emit(g,EV_PLANT,i,0,0,p->pos,p->pos);p->useT+=dt;
-      if(p->useT>=3&&!g->client){g->planted=true;g->plantSite=in_pad(p->pos);g->keg=add(p->pos,mul(fwd(p->yaw,0),.5f));g->keg.y=p->pos.y;if(overlap(g->keg,.5f,.2f))g->keg=p->pos;g->carrier=-1;g->phase=PH_PLANTED;g->go=0;g->kegT=40;p->useT=0;p->money+=300;emit(g,EV_PLANT,i,1,0,g->keg,g->keg);for(int j=0;j<g->n;j++)g->p[j].planned=0;}}
+      if(p->useT>=3&&!g->client){g->planted=true;g->plantSite=in_pad(p->pos);g->keg=add(p->pos,mul(fwd(p->yaw,0),.5f));g->keg.y=p->pos.y;if(overlap(g->keg,.5f,.2f))g->keg=p->pos;g->carrier=-1;g->phase=PH_PLANTED;g->go=g->called=0;g->kegT=40;p->useT=0;p->money+=300;emit(g,EV_PLANT,i,1,0,g->keg,g->keg);for(int j=0;j<g->n;j++)g->p[j].planned=0;}}
     else if(g->phase==PH_PLANTED&&p->team==WARDEN&&len(sub(g->keg,p->pos))<1.5f){use=true;if(p->useT<=0)emit(g,EV_DEFUSE,i,0,0,p->pos,p->pos);p->useT+=dt;if(p->useT>=(p->kit?4.5f:9)&&!g->client){g->defused=true;p->money+=300;p->useT=0;emit(g,EV_DEFUSE,i,1,0,g->keg,g->keg);end_round(g,WARDEN,2);}}}
   if(!use)p->useT=0;
   if(!g->client)for(int j=0;j<16;j++){Drop*d=&g->drop[j];if(!d->on||len(sub(d->pos,p->pos))>1.0f)continue;bool prim=d->w>=W_ZIPPER;
@@ -259,6 +259,7 @@ static V3 pick(Game*g,int i,int site){V3 best=holdp(site,0);float bs=-99;for(int
 static V3 near_to(Game*g,int i,V3 at,float r){V3 best=at;float bs=-99;for(int k=0;k<9;k++){V3 c=v3(at.x+rs(g)*r,at.y,at.z+rs(g)*r);int n=nearest(c);if(n<0)continue;c=cellp(n);float s=room(g,i,c)-len(sub(c,at))*.3f;if(s>bs){bs=s;best=c;}}return best;}
 static int route(Game*g,const Player*p){return g->tac==1?p->job&1:p->job==2||p->job==3;}   // 0 from the west, 1 through the middle
 static void plan(Game*g,int i){Player*p=&g->p[i];p->planned=1;
+  if(p->ord&&g->time<p->ordT&&!(g->phase==PH_PLANTED&&p->team==WARDEN&&g->go)&&g->phase!=PH_BUY){Player*q=&g->p[p->ordBy];if(p->ord==CALL_FOLLOW&&q->alive)p->ordP=q->pos;go(g,p,near_to(g,i,p->ordP,p->ord==CALL_FOLLOW?2.2f:p->ord==CALL_HOLD?1.2f:3));return;}
   if(g->phase==PH_PLANTED){
     if(p->team==RUSTLER){go(g,p,pick(g,i,g->plantSite));return;}
     if(!g->go){int b=0;float bs=-99;for(int k=0;k<3;k++){V3 c=D_->rally[g->plantSite][k];float s=room(g,i,c)*1.5f-len(sub(c,p->pos))*.7f;if(s>bs){bs=s;b=k;}}go(g,p,near_to(g,i,D_->rally[g->plantSite][b],1.6f));return;}
@@ -277,11 +278,23 @@ static void team_think(Game*g){
   if(g->phase!=PH_LIVE&&g->phase!=PH_PLANTED)return;
   if(g->phase==PH_LIVE&&!g->go){int all=0,here=0;for(int i=0;i<g->n;i++){Player*p=&g->p[i];if(!p->alive||p->team!=RUSTLER||!p->isBot||(p->job==4&&g->carrier!=i))continue;all++;int r=route(g,p);V3 d=sub(p->pos,D_->stage[g->plan][r]);d.y=0;here+=len(d)<6;}
     float t=105-g->clock,wait=g->tac==1?0:g->tac==2?34:20;
-    if((g->tac==1&&t>.1f)||(here>=all&&t>wait-8)||t>wait+12){int a=alive_n(g,RUSTLER),b=alive_n(g,WARDEN);
-      if(g->tac!=1&&a<b-1&&rnd(g)<.6f&&g->clock>62){g->plan^=1;g->tac=1;}   // it went badly here: try the other pad
-      g->go=1;g->goT=g->time;for(int i=0;i<g->n;i++){Player*p=&g->p[i];if(p->alive&&p->isBot&&p->team==RUSTLER){p->planned=0;if(g->tac!=1&&g->carrier!=i&&(p->nades[2]||p->nades[1])&&p->target<0){p->hear=padc(g->plan);p->hearT=1.8f;p->react=.6f;p->in.want=p->nades[2]?W_GLINT:W_FOGGER;sel(g,i,p->in.want);}}}}}
+    if((g->called&&t>.1f)||(g->tac==1&&t>.1f)||(here>=all&&t>wait-8)||t>wait+12){int a=alive_n(g,RUSTLER),b=alive_n(g,WARDEN);
+      if(!g->called&&g->tac!=1&&a<b-1&&rnd(g)<.6f&&g->clock>62){g->plan^=1;g->tac=1;}   // it went badly here: try the other pad
+      g->called=0;g->go=1;g->goT=g->time;for(int i=0;i<g->n;i++){Player*p=&g->p[i];if(p->alive&&p->isBot&&p->team==RUSTLER){p->planned=0;if(g->tac!=1&&g->carrier!=i&&(p->nades[2]||p->nades[1])&&p->target<0){p->hear=padc(g->plan);p->hearT=1.8f;p->react=.6f;p->in.want=p->nades[2]?W_GLINT:W_FOGGER;sel(g,i,p->in.want);}}}}}
   if(g->phase==PH_PLANTED&&!g->go){int all=0,here=0;for(int i=0;i<g->n;i++){Player*p=&g->p[i];if(!p->alive||p->team!=WARDEN||!p->isBot)continue;all++;here+=p->planned&&len(sub(p->pos,p->goal))<2.2f;}
-    if(here>=all||g->kegT<25){g->go=1;g->goT=g->time;for(int i=0;i<g->n;i++)if(g->p[i].isBot&&g->p[i].team==WARDEN)g->p[i].planned=0;}}}
+    if(g->called||here>=all||g->kegT<25){g->called=0;g->go=1;g->goT=g->time;for(int i=0;i<g->n;i++)if(g->p[i].isBot&&g->p[i].team==WARDEN)g->p[i].planned=0;}}}
+// a call to the team: everybody hears it, and the bots do something about it
+void game_call(Game*g,int who,int k){if(who>=0&&who<g->n&&k>=0&&k<NCALL)g->ask[who]=k+1;} // answered within the next step, whose events everybody gets
+static void do_call(Game*g,int who,int k){Player*p=&g->p[who];if(k<0||k>=NCALL||!p->alive||g->phase>=PH_END||g->client||g->time<p->callT)return;p->callT=g->time+1.2f;V3 at=p->pos;
+  if(k==CALL_ENEMY){V3 e=add(p->pos,v3(0,eye_h(p),0)),f=fwd(p->yaw,p->pitch);at=add(e,mul(f,fmaxf(0,ray_world(e,f,50,0)-.3f)));float best=.97f;for(int j=0;j<g->n;j++){Player*q=&g->p[j];if(!q->alive||q->team==p->team)continue;V3 c=add(q->pos,v3(0,.9f,0)),d=norm(sub(c,e));if(dot(d,f)>best&&los(g,e,c,true)){best=dot(d,f);at=q->pos;}}}
+  if(k==CALL_PAD1||k==CALL_PAD2)at=padc(k==CALL_PAD2);emit(g,EV_CALL,who,0,k,at,at);if(k==CALL_NICE)return;
+  bool pads=k==CALL_PAD1||k==CALL_PAD2,near_=k==CALL_FOLLOW||k==CALL_HELP||k==CALL_HOLD||k==CALL_ENEMY;int site=k==CALL_PAD2,max=near_?2:9,ans=-1;bool used[MAXP]={0};
+  if(k==CALL_GO){if(!g->go&&((p->team==RUSTLER&&g->phase<=PH_LIVE)||(p->team==WARDEN&&g->phase==PH_PLANTED)))g->called=1;else max=0;}
+  if(pads){if(g->phase==PH_PLANTED)max=0;else if(p->team==RUSTLER)g->plan=site;else max=2;}
+  for(int c=0;c<max;c++){int b=-1;float bd=1e9;for(int i=0;i<g->n;i++){Player*q=&g->p[i];if(i==who||used[i]||!q->alive||!q->isBot||q->team!=p->team)continue;if(near_&&k!=CALL_FOLLOW&&g->carrier==i)continue;if(pads&&p->team==WARDEN&&(q->job&1)==site&&q->job!=4)continue;
+      float l=len(sub(q->pos,pads?at:p->pos));if(l<bd){bd=l;b=i;}}if(b<0)break;used[b]=true;if(ans<0)ans=b;Player*q=&g->p[b];q->planned=0;q->ord=0;
+    if(near_){q->ord=k;q->ordBy=who;q->ordP=k==CALL_HOLD?q->pos:at;q->ordT=g->time+(k==CALL_FOLLOW?16:k==CALL_HOLD?12:8);}else if(pads&&p->team==WARDEN)q->job=site;}
+  if(ans>=0)emit(g,EV_CALL,ans,1,CALL_OK,g->p[ans].pos,g->p[ans].pos);}
 // a place close by that the enemy can't see
 static bool cover(Game*g,Player*p,const Player*e){V3 eye=add(e->pos,v3(0,eye_h(e),0));float bs=1e9;V3 best=p->pos;
   for(int k=0;k<14;k++){int c=nearest(add(p->pos,v3(rs(g)*6,0,rs(g)*6)));if(c<0)continue;V3 q=cellp(c);float l=len(sub(q,p->pos));if(l<.8f||l>=bs||fabsf(q.y-p->pos.y)>.7f)continue;
@@ -295,6 +308,7 @@ static void bot(Game*g,int i,float dt){Player*p=&g->p[i];Input*in=&p->in;Skill s
     else if(p->target>=0){p->target=-1;p->hear=p->lastSeen;p->hearT=2.5f;}
     if(best<0&&g->skill&&g->time>p->aidT&&p->coverT<=0&&g->carrier!=i&&g->phase<PH_END&&!(g->phase==PH_PLANTED&&p->team==WARDEN))for(int j=0;j<g->n;j++){Player*q=&g->p[j];   // help a team mate who is in a fight, on a way of one's own
       if(j==i||!q->alive||q->team!=p->team||!q->isBot||q->target<0||len(sub(q->lastSeen,p->pos))>17)continue;p->hear=q->lastSeen;p->hearT=1.2f;if(rnd(g)<.6f){go(g,p,q->lastSeen);p->planned=1;}p->aidT=g->time+5+rnd(g)*3;break;}}
+  if(p->ord&&g->time>=p->ordT){p->ord=0;p->planned=0;}if(p->ord==CALL_FOLLOW){Player*q=&g->p[p->ordBy];if(!q->alive)p->ord=0,p->planned=0;else if(p->target<0&&len(sub(p->goal,q->pos))>5)p->planned=0;}
   if(!p->planned)plan(g,i);
   float ty=p->yaw,tp=0;bool fight=false;
   if(p->target>=0&&g->p[p->target].alive){Player*e=&g->p[p->target];fight=true;p->react-=dt;V3 c=add(e->pos,v3(0,(g->skill>0&&(i+g->round)%3==0)?eye_h(e)-.12f:.85f,0)),d=sub(c,eye);float l=len(d);
@@ -341,7 +355,7 @@ static void bot(Game*g,int i,float dt){Player*p=&g->p[i];Input*in=&p->in;Skill s
 static void new_round(Game*g){
   if(!g->swapped&&g->score[0]+g->score[1]==g->firstTo-1){g->swapped=1;for(int i=0;i<g->n;i++){Player*p=&g->p[i];p->team^=1;p->money=800;p->primary=0;p->pistol=W_PIP;p->alive=false;p->kit=false;}int t=g->score[0];g->score[0]=g->score[1];g->score[1]=t;g->loss[0]=g->loss[1]=0;}
   if(!g->crng)g->crng=g->rng^0x5bd1e995u;for(int i=0;i<NCHICK;i++)chick_put(g,&g->chick[i]);
-  g->round++;g->phase=PH_BUY;g->clock=9;g->planted=g->defused=g->kegDown=false;g->carrier=-1;g->plan=rnd(g)<.5f?0:1;g->go=0;g->goT=g->time;{float t=rnd(g);g->tac=t<.5f?0:t<.72f?1:2;}g->planT=g->time;g->alertT=0;memset(g->nade,0,sizeof g->nade);memset(g->smoke,0,sizeof g->smoke);memset(g->drop,0,sizeof g->drop);
+  g->round++;g->phase=PH_BUY;g->clock=9;g->planted=g->defused=g->kegDown=false;g->carrier=-1;g->plan=rnd(g)<.5f?0:1;g->go=g->called=0;for(int i=0;i<g->n;i++)g->p[i].ord=0,g->p[i].callT=0;g->goT=g->time;{float t=rnd(g);g->tac=t<.5f?0:t<.72f?1:2;}g->planT=g->time;g->alertT=0;memset(g->nade,0,sizeof g->nade);memset(g->smoke,0,sizeof g->smoke);memset(g->drop,0,sizeof g->drop);
   int c[2]={0,0};for(int i=0;i<g->n;i++){Player*p=&g->p[i];int s=c[p->team]++;
     if(!p->alive){p->primary=0;p->pistol=W_PIP;p->skin[W_PIP]=p->paint[W_PIP];memset(p->nades,0,sizeof p->nades);p->armor=0;p->kit=false;}
     p->pos=D_->sp[p->team][s];p->vel=v3(0,0,0);p->yaw=D_->yaw[p->team];p->pitch=0;p->hp=100;p->alive=true;p->ground=true;p->crouch=p->blind=p->hurt=p->kick=p->reload=p->useT=p->flash=0;p->scoped=false;p->roundKills=0;p->slot=s;p->nextFire=0;
@@ -353,13 +367,13 @@ static unsigned rlook(void*g){return (unsigned)(rnd(g)*65536);}
 void game_start(Game*g,int per,int ht,int skill,int firstTo,const Look*me){uint32_t r=g->rng;memset(g,0,sizeof*g);g->rng=r?r:12345;g->n=per*2;g->skill=skill;g->firstTo=firstTo;g->human=me?0:-1;
   int off=(int)(rnd(g)*16);for(int i=0;i<g->n;i++){Player*p=&g->p[i];p->team=(i&1)?!ht:ht;p->band=i/2%NBAND;p->money=800;p->pistol=W_PIP;p->isBot=!(me&&i==0);Look*l=&p->look;
     if(me&&i==0)*l=*me;else{int nsp=0;for(int k=0;k<i;k++)nsp+=g->p[k].look.kind!=0;if(nsp<2&&rlook(g)%7==0){int s=pick_special(rlook,g);bool twice=false;Look t;special_look(s,&t,rlook,g);for(int k=0;k<i;k++)twice|=!strcmp(g->p[k].look.name,t.name);*l=t;if(twice)goto plain;}else{plain:memset(l,0,sizeof*l);random_look(l,rlook,g);l->wear=0;l->mask=rlook(g)%6==0?1+rlook(g)%4:0;snprintf(l->name,11,"%s",BOTN[(off+i)%16]);}if(rlook(g)%4==0)l->knife=1+rlook(g)%(NKNIFE-1); // a special PAL now and then, at most two
-      for(int w=0;w<W_POPPER;w++)if(rlook(g)%4==0)p->paint[w]=rlook(g)%8==0?1+rlook(g)%3:SK_CAMO+rlook(g)%(NSKIN-SK_CAMO);}}
+      for(int w=0;w<W_POPPER;w++)if(rlook(g)%4==0)p->paint[w]=rlook(g)%8==0?1+rlook(g)%3:SK_CAMO+rlook(g)%(NSKIN-SK_CAMO);if(p->look.knife&&rlook(g)%2)p->paint[0]=NSKIN+rlook(g)%(NSKALL-NSKIN);}}
   new_round(g);}
 void (*game_remote)(Game*g,float dt);
 void game_act(Game*g,int i,const Input*in,float dt,bool quiet){int n=g->nev;g->p[i].in=*in;act(g,i,dt);if(quiet)g->nev=n;}
 void game_think(Game*g,int i,float dt){bot(g,i,dt);}
 void game_step(Game*g,const Input*h,float dt){
-  g->nev=0;g->time+=dt;if(g->phase==PH_MATCH)return;if(h&&g->human>=0)g->p[g->human].in=*h;
+  g->nev=0;g->time+=dt;if(g->phase==PH_MATCH)return;if(h&&g->human>=0)g->p[g->human].in=*h;for(int i=0;i<g->n;i++)if(g->ask[i]){int k=g->ask[i]-1;g->ask[i]=0;do_call(g,i,k);}
   team_think(g);for(int i=0;i<g->n;i++)if(g->p[i].isBot)bot(g,i,dt);
   for(int i=0;i<g->n;i++)if(!g->p[i].remote)act(g,i,dt);if(game_remote)game_remote(g,dt);nades(g,dt);chickens(g,dt);
   if(g->phase!=PH_PLANTED||1)g->clock-=dt;
